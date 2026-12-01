@@ -30,17 +30,68 @@ class LevelPlayAdService extends ChangeNotifier
   bool _rewardedShowing = false;
   bool _rewardEarned = false;
   int _completedRounds = 0;
+  bool? _iosRuntimeAllowed;
+  bool _iosPrivacyAllowed = false;
 
   bool get isConfigured => LevelPlayAdConfig.isConfigured;
+  bool get usesIosProductionPrivacy =>
+      AppPlatformService.isIOS && LevelPlayAdConfig.isProduction;
+  bool get supportsRewardedAds => !usesIosProductionPrivacy;
+  bool get _mayServe => !usesIosProductionPrivacy || _iosPrivacyAllowed;
   bool get isInitialized => _initialized;
-  bool get canShowBanner => isConfigured && _initialized;
+  bool get canShowBanner => isConfigured && _initialized && _mayServe;
   bool get canShowRewarded =>
-      isConfigured && _initialized && _rewardedReady && !_rewardedShowing;
+      supportsRewardedAds && canShowBanner && _rewardedReady && !_rewardedShowing;
   bool get isFullScreenAdShowing => _interstitialShowing || _rewardedShowing;
   int get completedRounds => _completedRounds;
 
+  void observeIosPrivacy() {
+    AppPlatformService.listenForAdsPrivacyChanges(_onIosPrivacyChanged);
+  }
+
+  Future<void> setIosRuntimeAllowed(bool allowed) async {
+    if (!isConfigured || _iosRuntimeAllowed == allowed) return;
+    _iosRuntimeAllowed = allowed;
+    if (!allowed) _onIosPrivacyChanged(false);
+    try {
+      final authorized = await AppPlatformService.setAdsRuntimeAllowed(allowed);
+      if (_iosRuntimeAllowed == allowed) _onIosPrivacyChanged(authorized);
+    } on PlatformException {
+      _onIosPrivacyChanged(false);
+    } on MissingPluginException {
+      _onIosPrivacyChanged(false);
+    }
+  }
+
+  void _onIosPrivacyChanged(bool allowed) {
+    final authorized = allowed && _iosRuntimeAllowed == true;
+    if (_iosPrivacyAllowed == authorized) return;
+    _iosPrivacyAllowed = authorized;
+    if (authorized) {
+      if (_initialized) {
+        _prepareInterstitial().loadAd();
+      } else {
+        unawaited(initialize());
+      }
+    } else if (!_interstitialShowing) {
+      _disposeInterstitial();
+    }
+    notifyListeners();
+  }
+
+  LevelPlayInterstitialAd _prepareInterstitial() =>
+      _interstitialAd ??= LevelPlayInterstitialAd(
+        adUnitId: LevelPlayAdConfig.interstitialAdUnitId,
+      )..setListener(this);
+
+  void _disposeInterstitial() {
+    final ad = _interstitialAd;
+    _interstitialAd = null;
+    if (ad != null) unawaited(ad.dispose());
+  }
+
   Future<void> initialize({String? userId}) async {
-    if (_initializing || _initialized || !LevelPlayAdConfig.isConfigured) {
+    if (_initializing || _initialized || !isConfigured || !_mayServe) {
       return;
     }
 
@@ -48,7 +99,9 @@ class LevelPlayAdService extends ChangeNotifier
     notifyListeners();
 
     try {
-      await AppPlatformService.prepareAdsPrivacy();
+      if (!usesIosProductionPrivacy) {
+        await AppPlatformService.prepareAdsPrivacy();
+      }
       LevelPlay.addImpressionDataListener(this);
       await LevelPlay.setAdaptersDebug(!LevelPlayAdConfig.isProduction);
       await LevelPlayPrivacySettings.setCOPPA(
@@ -65,19 +118,24 @@ class LevelPlayAdService extends ChangeNotifier
         });
       }
 
-      final cleanUserId = userId?.trim();
+      final cleanUserId = usesIosProductionPrivacy ? null : userId?.trim();
       var requestBuilder =
           LevelPlayInitRequest.builder(LevelPlayAdConfig.appKey);
       if (cleanUserId != null && cleanUserId.isNotEmpty) {
         requestBuilder = requestBuilder.withUserId(cleanUserId);
       }
 
-      _interstitialAd = LevelPlayInterstitialAd(
-        adUnitId: LevelPlayAdConfig.interstitialAdUnitId,
-      )..setListener(this);
-      _rewardedAd = LevelPlayRewardedAd(
-        adUnitId: LevelPlayAdConfig.rewardedAdUnitId,
-      )..setListener(this);
+      if (!_mayServe) {
+        _initializing = false;
+        notifyListeners();
+        return;
+      }
+      _prepareInterstitial();
+      if (supportsRewardedAds) {
+        _rewardedAd = LevelPlayRewardedAd(
+          adUnitId: LevelPlayAdConfig.rewardedAdUnitId,
+        )..setListener(this);
+      }
 
       await LevelPlay.init(
         initRequest: requestBuilder.build(),
@@ -96,7 +154,8 @@ class LevelPlayAdService extends ChangeNotifier
     bool waitForDismissal = false,
     Duration dismissalTimeout = const Duration(seconds: 90),
   }) async {
-    if (!_initialized || _interstitialAd == null || _interstitialShowing) {
+    final ad = _interstitialAd;
+    if (!_initialized || !_mayServe || ad == null || _interstitialShowing) {
       return false;
     }
     final lastShownAt = _lastInterstitialAt;
@@ -104,8 +163,10 @@ class LevelPlayAdService extends ChangeNotifier
         DateTime.now().difference(lastShownAt) < minInterval) {
       return false;
     }
-    if (!await _interstitialAd!.isAdReady()) {
-      _interstitialAd!.loadAd();
+    final ready = await ad.isAdReady();
+    if (!_mayServe || !identical(ad, _interstitialAd)) return false;
+    if (!ready) {
+      ad.loadAd();
       return false;
     }
 
@@ -117,7 +178,7 @@ class LevelPlayAdService extends ChangeNotifier
     notifyListeners();
 
     try {
-      await _interstitialAd!.showAd(placementName: placementName);
+      await ad.showAd(placementName: placementName);
       if (waitForDismissal) {
         await _interstitialCloseCompleter?.future.timeout(
           dismissalTimeout,
@@ -128,7 +189,7 @@ class LevelPlayAdService extends ChangeNotifier
     } on PlatformException catch (error) {
       debugPrint('LevelPlay interstitial failed: $error');
       _finishInterstitial();
-      _interstitialAd?.loadAd();
+      _reloadInterstitial();
       return false;
     }
   }
@@ -153,7 +214,8 @@ class LevelPlayAdService extends ChangeNotifier
     String placementName = 'DefaultRewarded',
     Duration timeout = const Duration(seconds: 90),
   }) async {
-    if (!_initialized ||
+    if (!supportsRewardedAds ||
+        !_initialized ||
         _rewardedAd == null ||
         _rewardCompleter != null ||
         _rewardedShowing) {
@@ -193,8 +255,16 @@ class LevelPlayAdService extends ChangeNotifier
   }
 
   void _loadFullScreenAds() {
-    _interstitialAd?.loadAd();
+    _reloadInterstitial();
     _rewardedAd?.loadAd();
+  }
+
+  void _reloadInterstitial() {
+    if (_mayServe) {
+      _prepareInterstitial().loadAd();
+    } else {
+      _disposeInterstitial();
+    }
   }
 
   void _finishReward(bool earned) {
@@ -265,7 +335,7 @@ class LevelPlayAdService extends ChangeNotifier
     }
     if (adInfo.adUnitId == LevelPlayAdConfig.interstitialAdUnitId) {
       _finishInterstitial();
-      _interstitialAd?.loadAd();
+      _reloadInterstitial();
     }
   }
 
@@ -280,7 +350,7 @@ class LevelPlayAdService extends ChangeNotifier
     }
     if (adInfo.adUnitId == LevelPlayAdConfig.interstitialAdUnitId) {
       _finishInterstitial();
-      _interstitialAd?.loadAd();
+      _reloadInterstitial();
     }
   }
 

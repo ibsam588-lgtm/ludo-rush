@@ -3098,6 +3098,37 @@ Future<void> _showProfileEditor(
                         setSheetState(() {});
                       },
                     ),
+                    if (LevelPlayAdService.instance.usesIosProductionPrivacy &&
+                        LevelPlayAdService.instance.isConfigured) ...[
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.privacy_tip_outlined, color: palette.text),
+                        title: LocalizedText('Ad privacy choices',
+                            style: TextStyle(color: palette.text)),
+                        onTap: () async {
+                          final opened = await AppPlatformService.showAdPrivacyOptions();
+                          if (!opened && context.mounted) {
+                            _showHomeSnack(context, 'Ad privacy choices are unavailable right now.');
+                          }
+                        },
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.flag_outlined, color: palette.text),
+                        title: LocalizedText('Report an ad',
+                            style: TextStyle(color: palette.text)),
+                        onTap: () async {
+                          final url = Uri(
+                            scheme: 'mailto',
+                            path: 'labscorsair@gmail.com',
+                            query: 'subject=${Uri.encodeComponent('Ludo Cheer ad report')}',
+                          );
+                          if (!await AppPlatformService.openUrl(url.toString()) && context.mounted) {
+                            _showHomeSnack(context, 'Report the ad to labscorsair@gmail.com.');
+                          }
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 7),
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -3671,16 +3702,18 @@ class _RewardStrip extends StatelessWidget {
                     end: const Color(0xFFFFB21C),
                     onTap: () async {
                       final adService = LevelPlayAdService.instance;
-                      final earned = await adService.showRewarded(
-                        placementName: 'DailyGift',
-                      );
-                      if (!context.mounted) return;
-                      if (adService.isConfigured && !earned) {
-                        _showHomeSnack(
-                          context,
-                          'Bonus ad is loading. Try again soon.',
+                      if (adService.supportsRewardedAds) {
+                        final earned = await adService.showRewarded(
+                          placementName: 'DailyGift',
                         );
-                        return;
+                        if (!context.mounted) return;
+                        if (adService.isConfigured && !earned) {
+                          _showHomeSnack(
+                            context,
+                            'Bonus ad is loading. Try again soon.',
+                          );
+                          return;
+                        }
                       }
                       final claimed = await state.claimDailyReward();
                       if (!context.mounted) return;

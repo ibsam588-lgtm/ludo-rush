@@ -35,6 +35,29 @@ class AppPlatformService {
     await _channel.invokeMethod<void>('prepareAdsPrivacy');
   }
 
+  static Future<Map<String, dynamic>?> getAppStoreUpdateContext() =>
+      _channel.invokeMapMethod<String, dynamic>('getAppStoreUpdateContext');
+
+  static void listenForAdsPrivacyChanges(ValueChanged<bool> onChanged) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'adsPrivacyChanged') onChanged(call.arguments == true);
+    });
+  }
+
+  static Future<bool> setAdsRuntimeAllowed(bool allowed) async =>
+      await _channel.invokeMethod<bool>('setAdsRuntimeAllowed', {
+        'allowed': allowed,
+      }) ==
+      true;
+
+  static Future<bool> showAdPrivacyOptions() async {
+    try {
+      return await _channel.invokeMethod<bool>('showAdPrivacyOptions') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<AppVersionInfo> getVersionInfo() async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>(

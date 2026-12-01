@@ -9,6 +9,7 @@ class AppStoreReleaseService {
 
   static Future<String?> latestVersion({
     String countryCode = 'US',
+    String? systemVersion,
     http.Client? client,
   }) async {
     final ownsClient = client == null;
@@ -23,6 +24,7 @@ class AppStoreReleaseService {
               'id': '$appId',
               'country': country,
             }),
+            headers: {'Cache-Control': 'no-cache'},
           )
           .timeout(const Duration(seconds: 4));
       if (response.statusCode != 200) return null;
@@ -33,6 +35,15 @@ class AppStoreReleaseService {
             row['bundleId'] != bundleId)
           continue;
         final version = row['version'];
+        if (systemVersion != null) {
+          final minimum = row['minimumOsVersion'];
+          if (minimum is! String ||
+              _parts(minimum) == null ||
+              _parts(systemVersion) == null ||
+              isNewer(minimum, systemVersion)) {
+            continue;
+          }
+        }
         if (version is String && _parts(version) != null) return version;
       }
     } catch (_) {

@@ -36,10 +36,25 @@ void main() async {
   await prefs.init();
 
   final appState = AppState(prefs);
+  final ads = LevelPlayAdService.instance;
+  void updateIosAdPermission() {
+    unawaited(ads.setIosRuntimeAllowed(
+      appState.updateCheckComplete &&
+          !appState.updateCheckInProgress &&
+          !appState.forceUpdateRequired &&
+          (appState.age == 0 || appState.age >= 18),
+    ));
+  }
+  if (ads.usesIosProductionPrivacy) {
+    ads.observeIosPrivacy();
+    appState.addListener(updateIosAdPermission);
+  }
   unawaited(
     appState.init().then((_) async {
+      if (ads.usesIosProductionPrivacy) updateIosAdPermission();
       await Future.wait([
-        LevelPlayAdService.instance.initialize(userId: appState.playerId),
+        if (!ads.usesIosProductionPrivacy)
+          ads.initialize(userId: appState.playerId),
         PurchaseService.instance.initialize(appState),
       ]);
     }),

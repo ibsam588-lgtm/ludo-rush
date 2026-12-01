@@ -42,7 +42,7 @@ platform :ios do
       # The CI key has Developer access. The configured internal group receives
       # processed builds; changing tester metadata requires App Manager access.
       skip_submission: true,
-      skip_waiting_for_build_processing: true,
+      skip_waiting_for_build_processing: false,
       distribute_external: false
     )
   end

@@ -262,7 +262,8 @@ class _ResultsScreenState extends State<ResultsScreen>
 
                         // Rewards row
                         _RewardsRow(state: state),
-                        if (won) ...[
+                        if (won &&
+                            LevelPlayAdService.instance.supportsRewardedAds) ...[
                           const SizedBox(height: 10),
                           _RewardedBonusButton(
                             inFlight: _rewardInFlight,

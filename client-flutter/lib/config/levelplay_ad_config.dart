@@ -95,7 +95,8 @@ class LevelPlayAdConfig {
       appKey.isNotEmpty &&
       bannerAdUnitId.isNotEmpty &&
       interstitialAdUnitId.isNotEmpty &&
-      rewardedAdUnitId.isNotEmpty;
+      ((isProduction && defaultTargetPlatform == TargetPlatform.iOS) ||
+          rewardedAdUnitId.isNotEmpty);
 
   static String _forPlatform({
     required String android,

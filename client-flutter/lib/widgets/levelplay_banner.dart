@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:unity_levelplay_mediation/unity_levelplay_mediation.dart';
 
@@ -18,22 +20,40 @@ class LevelPlayBannerAd extends StatefulWidget {
 
 class _LevelPlayBannerAdState extends State<LevelPlayBannerAd>
     with LevelPlayBannerAdViewListener {
-  final GlobalKey<LevelPlayBannerAdViewState> _bannerKey =
+  GlobalKey<LevelPlayBannerAdViewState> _bannerKey =
       GlobalKey<LevelPlayBannerAdViewState>();
   final LevelPlayAdSize _adSize = LevelPlayAdSize.BANNER;
   bool _loaded = false;
+  bool _iosBannerAvailable = false;
 
   @override
   void initState() {
     super.initState();
-    LevelPlayAdService.instance.addListener(_loadWhenReady);
+    final ads = LevelPlayAdService.instance;
+    _iosBannerAvailable = ads.canShowBanner;
+    ads.addListener(_syncAvailability);
   }
 
   @override
   void dispose() {
-    LevelPlayAdService.instance.removeListener(_loadWhenReady);
+    LevelPlayAdService.instance.removeListener(_syncAvailability);
     _bannerKey.currentState?.destroy();
     super.dispose();
+  }
+
+  void _syncAvailability() {
+    final ads = LevelPlayAdService.instance;
+    if (ads.usesIosProductionPrivacy &&
+        mounted &&
+        _iosBannerAvailable != ads.canShowBanner) {
+      if (!ads.canShowBanner) unawaited(_bannerKey.currentState?.destroy());
+      setState(() {
+        _iosBannerAvailable = ads.canShowBanner;
+        _loaded = false;
+        if (_iosBannerAvailable) _bannerKey = GlobalKey();
+      });
+    }
+    _loadWhenReady();
   }
 
   void _loadWhenReady() {
@@ -45,7 +65,11 @@ class _LevelPlayBannerAdState extends State<LevelPlayBannerAd>
 
   @override
   Widget build(BuildContext context) {
-    if (!LevelPlayAdConfig.isConfigured) return const SizedBox.shrink();
+    if (!LevelPlayAdConfig.isConfigured ||
+        (LevelPlayAdService.instance.usesIosProductionPrivacy &&
+            !_iosBannerAvailable)) {
+      return const SizedBox.shrink();
+    }
 
     return SizedBox(
       width: double.infinity,
