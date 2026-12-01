@@ -1,0 +1,78 @@
+name: Validate Ludo Cheer iOS candidate
+on:
+  push:
+    branches: [codex/ludo-ios-consent-validate]
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  IOS_VERSION_NAME: '1.0.0'
+  BUNDLE_GEMFILE: ${{ github.workspace }}/client-flutter/ios/Gemfile
+  IOS_BUNDLE_ID: com.corsairlabs.ludocheer
+  APPLE_TEAM_ID: 5MST9WC27Z
+
+jobs:
+  verify:
+    name: Verify iOS app and native services
+    runs-on: xcode-27
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: client-flutter
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify required Apple SDK
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          [[ "${sdk%%.*}" -ge 27 ]] || { echo '::error::iOS 27 SDK or later is required'; exit 1; }
+          echo "Building with iOS SDK $sdk; deployment target is iOS 16."
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Use bundled CocoaPods
+        run: |
+          bundle binstubs cocoapods --path="$RUNNER_TEMP/ios-tools"
+          echo "$RUNNER_TEMP/ios-tools" >> "$GITHUB_PATH"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Validate TestFlight lane discovery
+        working-directory: client-flutter/ios
+        run: bundle exec fastlane lanes
+      - name: Analyze and test
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test --no-pub
+      - name: Compile unsigned iOS release
+        run: flutter build ios --release --no-codesign
+      - name: Inspect packaged iOS privacy manifests
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app
+          chartboost=ios/Pods/ChartboostSDK/ChartboostSDK.xcframework/ios-arm64/ChartboostSDK.framework/PrivacyInfo.xcprivacy
+          cmp "$app/ChartboostPrivacyInfo.bundle/PrivacyInfo.xcprivacy" "$chartboost"
+          while IFS= read -r -d '' manifest; do
+            path="build/ios/manifest-evidence/${manifest#"$app/"}"
+            mkdir -p "$(dirname "$path")"
+            cp "$manifest" "$path"
+            plutil -lint "$path"
+          done < <(find "$app" -name PrivacyInfo.xcprivacy -print0)
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: ludo-cheer-ios-evidence
+          path: |
+            client-flutter/ios/Podfile.lock
+            client-flutter/ios/Gemfile.lock
+            client-flutter/build/ios/manifest-evidence
+          if-no-files-found: ignore
+          retention-days: 14
