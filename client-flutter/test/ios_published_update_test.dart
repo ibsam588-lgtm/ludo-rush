@@ -16,8 +16,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
   });
-  for (final environment in ['Production', 'Sandbox']) {
-    test('$environment uses only its own update destination', () async {
+  for (final (environment, backendStatus) in [
+    ('Production', 200),
+    ('Production', 503),
+    ('Sandbox', 200),
+  ]) {
+    test('$environment with policy $backendStatus uses its own update destination', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             if (call.method == 'getVersionInfo') {
@@ -28,6 +32,9 @@ void main() {
                 'environment': environment,
                 'signedAppTransaction': 'signed-proof',
               };
+            }
+            if (call.method == 'getAppStoreUpdateContext') {
+              return {'countryCode': 'GB', 'systemVersion': '17.1'};
             }
             return null;
           });
@@ -42,6 +49,7 @@ void main() {
         () => MockClient((request) async {
           if (request.url.host == 'itunes.apple.com') {
             lookups++;
+            expect(request.url.queryParameters['country'], 'GB');
             return http.Response(
               jsonEncode({
                 'results': [
@@ -49,6 +57,7 @@ void main() {
                     'trackId': 6834993861,
                     'bundleId': 'com.corsairlabs.ludocheer',
                     'version': '1.1.0',
+                    'minimumOsVersion': '16.0',
                   },
                 ],
               }),
@@ -56,6 +65,7 @@ void main() {
             );
           }
           if (request.url.path == '/api/v1/app/config') {
+            if (backendStatus != 200) return http.Response('', backendStatus);
             return http.Response(
               jsonEncode({
                 'minimumBuildNumber': 1901,
