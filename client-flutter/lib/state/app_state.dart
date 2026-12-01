@@ -456,7 +456,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _ws.displayName = displayName;
     _ws.authToken = authToken;
 
-    await checkForForcedUpdate(notify: false);
+    await checkForForcedUpdate(notify: AppPlatformService.isIOS);
     if (updateCheckComplete && !forceUpdateRequired) {
       _ensurePlayerIdentity();
       unawaited(_initializeOnlineIdentity());
@@ -533,10 +533,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       ].join('\n');
 
   Future<void> checkForForcedUpdate({bool notify = true}) async {
+    if (AppPlatformService.isIOS && updateCheckInProgress) return;
     updateCheckInProgress = true;
     updateCheckFailed = false;
     if (notify) notifyListeners();
 
+    final publicIos = AppPlatformService.isIOS &&
+        _storeAccountContext?['environment'] == 'Production';
+    final previouslyRequiredVersion =
+        forceUpdateByStoreVersion ? latestAvailableVersionName : null;
+    Future<String?>? publicVersion;
     try {
       if (kIsWeb) {
         installedVersionName = 'web-preview';
@@ -554,10 +560,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final buildNumber = packageInfo.buildNumber;
       installedVersionName = packageInfo.versionName;
       installedBuildNumber = buildNumber;
-      final publicVersion = AppPlatformService.isIOS &&
-              _storeAccountContext?['environment'] == 'Production'
-          ? AppStoreReleaseService.latestVersion(countryCode: countryCode)
-          : Future<String?>.value();
+      if (publicIos) publicVersion = _latestCompatibleAppStoreVersion();
 
       final uri = Uri.parse('$_backendUrl/api/v1/app/config').replace(
         queryParameters: {
@@ -591,22 +594,50 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         minimumBuildNumber: minimum,
       );
       forceUpdateByStoreVersion = false;
-      final published = await publicVersion;
-      if (published != null &&
-          AppStoreReleaseService.isNewer(published, installedVersionName)) {
-        forceUpdateByStoreVersion = true;
-        forceUpdateRequired = true;
-        latestAvailableVersionName = published;
-        forceUpdateUrl = AppPlatformService.appStoreListing;
-        forceUpdateMessage = 'Update Ludo Cheer from the App Store to keep playing.';
-      }
       updateCheckComplete = true;
       updateCheckFailed = false;
     } catch (_) {
       updateCheckFailed = !updateCheckComplete;
     } finally {
+      if (publicIos) {
+        final published = await publicVersion;
+        final requiredVersion = published ?? previouslyRequiredVersion;
+        if (requiredVersion != null &&
+            AppStoreReleaseService.isNewer(requiredVersion, installedVersionName)) {
+          forceUpdateByStoreVersion = true;
+          forceUpdateRequired = true;
+          latestAvailableVersionName = requiredVersion;
+          forceUpdateUrl = AppPlatformService.appStoreListing;
+          forceUpdateMessage =
+              'Update Ludo Cheer from the App Store to keep playing.';
+        }
+        // An outage must not prevent a public user from starting offline play.
+        updateCheckComplete = true;
+        updateCheckFailed = false;
+      }
       updateCheckInProgress = false;
       if (notify) notifyListeners();
+    }
+  }
+
+  Future<String?> _latestCompatibleAppStoreVersion() async {
+    try {
+      final context = await AppPlatformService.getAppStoreUpdateContext()
+          .timeout(const Duration(seconds: 4));
+      final country = context?['countryCode'];
+      final systemVersion = context?['systemVersion'];
+      if (country is! String ||
+          !RegExp(r'^[A-Za-z]{2}$').hasMatch(country) ||
+          systemVersion is! String ||
+          systemVersion.isEmpty) {
+        return null;
+      }
+      return AppStoreReleaseService.latestVersion(
+        countryCode: country,
+        systemVersion: systemVersion,
+      );
+    } catch (_) {
+      return null;
     }
   }
 

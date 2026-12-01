@@ -7,6 +7,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var gameAuthenticationResult: FlutterResult?
+  private let adPrivacy = LudoAdPrivacy()
 
   override func application(
     _ application: UIApplication,
@@ -19,10 +20,16 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
     let messenger = engineBridge.applicationRegistrar.messenger()
-    FlutterMethodChannel(name: "ludo_rush/app", binaryMessenger: messenger)
-      .setMethodCallHandler { [weak self] call, result in
-        self?.handleAppCall(call, result: result)
-      }
+    let appChannel = FlutterMethodChannel(name: "ludo_rush/app", binaryMessenger: messenger)
+    appChannel.setMethodCallHandler { [weak self] call, result in
+      self?.handleAppCall(call, result: result)
+    }
+    adPrivacy.presenter = { [weak self] in
+      guard let controller = self?.foregroundScene?.windows.first(where: { $0.isKeyWindow })?.rootViewController,
+            controller.viewIfLoaded?.window != nil, controller.presentedViewController == nil else { return nil }
+      return controller
+    }
+    adPrivacy.didChange = { allowed in appChannel.invokeMethod("adsPrivacyChanged", arguments: allowed) }
     FlutterMethodChannel(name: "ludo_rush/play_games", binaryMessenger: messenger)
       .setMethodCallHandler { [weak self] call, result in
         self?.handleGameCall(call, result: result)
@@ -79,6 +86,20 @@ import UIKit
         "versionName": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
         "buildNumber": Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0,
       ])
+    case "getAppStoreUpdateContext":
+      Task { @MainActor in
+        guard let storefront = await Storefront.current, storefront.countryCode.count == 3 else {
+          result(nil)
+          return
+        }
+        let alpha3 = storefront.countryCode
+        let locale = NSLocale(localeIdentifier: NSLocale.canonicalLocaleIdentifier(from: "und_\(alpha3)"))
+        guard let country = locale.object(forKey: .countryCode) as? String, country.count == 2 else {
+          result(nil)
+          return
+        }
+        result(["countryCode": country, "systemVersion": UIDevice.current.systemVersion])
+      }
     case "openUrl":
       guard let value = arguments["url"] as? String,
             let url = URL(string: value),
@@ -105,6 +126,11 @@ import UIKit
         AppStore.requestReview(in: scene)
       }
       result(nil)
+    case "setAdsRuntimeAllowed":
+      adPrivacy.setRuntimeAllowed(arguments["allowed"] as? Bool == true)
+      result(adPrivacy.adsAllowed)
+    case "showAdPrivacyOptions":
+      result(adPrivacy.showOptions())
     case "prepareAdsPrivacy":
       guard foregroundScene != nil,
             ATTrackingManager.trackingAuthorizationStatus == .notDetermined else {

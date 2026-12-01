@@ -79,4 +79,38 @@ void main() {
       isNull,
     );
   });
+
+  test('known incompatible or unverified iOS releases cannot force an update', () async {
+    for (final (minimum, expected) in [
+      ('16.0', '2.0.0'),
+      ('17.1', null),
+      (null, null),
+      ('unknown', null),
+    ]) {
+      final client = MockClient((request) async {
+        expect(request.headers['cache-control'], 'no-cache');
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'trackId': 6834993861,
+                'bundleId': 'com.corsairlabs.ludocheer',
+                'version': '2.0.0',
+                'minimumOsVersion': minimum,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      expect(
+        await AppStoreReleaseService.latestVersion(
+          countryCode: 'GB',
+          systemVersion: '17.0.1',
+          client: client,
+        ),
+        expected,
+      );
+    }
+  });
 }

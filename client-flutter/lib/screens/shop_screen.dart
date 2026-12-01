@@ -251,8 +251,10 @@ class _ShopScreenState extends State<ShopScreen>
                                       SliverToBoxAdapter(
                                         child: _BoosterBanner(palette: p),
                                       ),
-                                    if (_category == 'All' ||
-                                        _category == 'Rewards')
+                                    if (LevelPlayAdService
+                                            .instance.supportsRewardedAds &&
+                                        (_category == 'All' ||
+                                            _category == 'Rewards'))
                                       SliverToBoxAdapter(
                                         child: _RewardedPointsBanner(
                                           palette: p,

@@ -68,6 +68,18 @@ jobs:
           flutter test --no-pub
       - name: Compile unsigned iOS release
         run: flutter build ios --release --no-codesign
+      - name: Inspect packaged iOS privacy manifests
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app
+          chartboost=ios/Pods/ChartboostSDK/ChartboostSDK.xcframework/ios-arm64/ChartboostSDK.framework/PrivacyInfo.xcprivacy
+          cmp "$app/ChartboostPrivacyInfo.bundle/PrivacyInfo.xcprivacy" "$chartboost"
+          while IFS= read -r -d '' manifest; do
+            path="build/ios/manifest-evidence/${manifest#"$app/"}"
+            mkdir -p "$(dirname "$path")"
+            cp "$manifest" "$path"
+            plutil -lint "$path"
+          done < <(find "$app" -name PrivacyInfo.xcprivacy -print0)
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -75,6 +87,7 @@ jobs:
           path: |
             client-flutter/ios/Podfile.lock
             client-flutter/ios/Gemfile.lock
+            client-flutter/build/ios/manifest-evidence
           if-no-files-found: ignore
           retention-days: 14
     if: github.ref == 'refs/heads/main'
@@ -149,6 +162,7 @@ jobs:
         run: python3 ../tools/ios/prepare_signing.py
       - name: Build signed App Store bundle
         env:
+          IOS_INMOBI_CMP_CODE: ${{ vars.IOS_INMOBI_CMP_CODE }}
           LEVELPLAY_IOS_APP_KEY: ${{ secrets.LEVELPLAY_IOS_APP_KEY }}
           LEVELPLAY_IOS_BANNER_AD_UNIT: ${{ secrets.LEVELPLAY_IOS_BANNER_AD_UNIT }}
           LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT: ${{ secrets.LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT }}
@@ -157,9 +171,10 @@ jobs:
             needs.beta-backend.outputs.backend_url }}
           IOS_SANDBOX_BACKEND_URL: ${{ needs.beta-backend.outputs.backend_url }}
         run: |
-          for name in LEVELPLAY_IOS_APP_KEY LEVELPLAY_IOS_BANNER_AD_UNIT LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT LEVELPLAY_IOS_REWARDED_AD_UNIT; do
+          for name in LEVELPLAY_IOS_APP_KEY LEVELPLAY_IOS_BANNER_AD_UNIT LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT; do
             if [[ -z "${!name}" ]]; then echo "::error::Missing iOS ad configuration: $name"; exit 1; fi
           done
+          python3 ../tools/ios/configure_ad_privacy.py ios/Runner/Info.plist
           flutter build ipa --release \
             --build-name="$IOS_VERSION_NAME" --build-number="$IOS_BUILD_NUMBER" \
             --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" \
@@ -170,6 +185,15 @@ jobs:
             --dart-define=LEVELPLAY_IOS_BANNER_AD_UNIT="$LEVELPLAY_IOS_BANNER_AD_UNIT" \
             --dart-define=LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT="$LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT" \
             --dart-define=LEVELPLAY_IOS_REWARDED_AD_UNIT="$LEVELPLAY_IOS_REWARDED_AD_UNIT"
+      - name: Verify Chartboost privacy manifest in the exported IPA
+        run: |
+          set -euo pipefail
+          set -- build/ios/ipa/*.ipa
+          test "$#" -eq 1
+          test -f "$1"
+          unzip -p "$1" 'Payload/*.app/ChartboostPrivacyInfo.bundle/PrivacyInfo.xcprivacy' > "$RUNNER_TEMP/chartboost-privacy.xcprivacy"
+          plutil -lint "$RUNNER_TEMP/chartboost-privacy.xcprivacy"
+          cmp "$RUNNER_TEMP/chartboost-privacy.xcprivacy" ios/Pods/ChartboostSDK/ChartboostSDK.xcframework/ios-arm64/ChartboostSDK.framework/PrivacyInfo.xcprivacy
       - name: Upload to TestFlight
         working-directory: client-flutter/ios
         env:
