@@ -80,6 +80,7 @@ jobs:
             cp "$manifest" "$path"
             plutil -lint "$path"
           done < <(find "$app" -name PrivacyInfo.xcprivacy -print0)
+          python3 ../tools/ios/check_privacy_tracking.py "$app"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -185,12 +186,13 @@ jobs:
             --dart-define=LEVELPLAY_IOS_BANNER_AD_UNIT="$LEVELPLAY_IOS_BANNER_AD_UNIT" \
             --dart-define=LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT="$LEVELPLAY_IOS_INTERSTITIAL_AD_UNIT" \
             --dart-define=LEVELPLAY_IOS_REWARDED_AD_UNIT="$LEVELPLAY_IOS_REWARDED_AD_UNIT"
-      - name: Verify Chartboost privacy manifest in the exported IPA
+      - name: Verify privacy manifests in the exported IPA
         run: |
           set -euo pipefail
           set -- build/ios/ipa/*.ipa
           test "$#" -eq 1
           test -f "$1"
+          python3 ../tools/ios/check_privacy_tracking.py "$1"
           unzip -p "$1" 'Payload/*.app/ChartboostPrivacyInfo.bundle/PrivacyInfo.xcprivacy' > "$RUNNER_TEMP/chartboost-privacy.xcprivacy"
           plutil -lint "$RUNNER_TEMP/chartboost-privacy.xcprivacy"
           cmp "$RUNNER_TEMP/chartboost-privacy.xcprivacy" ios/Pods/ChartboostSDK/ChartboostSDK.xcframework/ios-arm64/ChartboostSDK.framework/PrivacyInfo.xcprivacy
