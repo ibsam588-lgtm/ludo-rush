@@ -1,0 +1,47 @@
+name: Validate Ludo Cheer ATT update
+on:
+  push:
+    branches:
+      - codex/ludo-att-validation-20261205
+    paths:
+      - .github/workflows/validate-ludo-att-review.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 32
+    defaults:
+      run:
+        working-directory: client-flutter
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      BUNDLE_GEMFILE: ${{ github.workspace }}/client-flutter/ios/Gemfile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Parse the edited Swift source
+        run: xcrun swiftc -frontend -parse ios/Runner/LudoAdPrivacy.swift
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Add the repository CocoaPods command
+        run: |
+          bundle binstubs cocoapods --path="$RUNNER_TEMP/ios-tools"
+          echo "$RUNNER_TEMP/ios-tools" >> "$GITHUB_PATH"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Test the update and ad placement flows
+        run: flutter test --no-pub test/ios_published_update_test.dart test/ad_placement_policy_test.dart
+      - name: Compile the unsigned iPhone and iPad app
+        run: flutter build ios --release --no-codesign --dart-define=LEVELPLAY_PRODUCTION=true
+      - name: Verify privacy declarations in the compiled bundle
+        run: python3 ../tools/ios/check_privacy_tracking.py build/ios/iphoneos/Runner.app
