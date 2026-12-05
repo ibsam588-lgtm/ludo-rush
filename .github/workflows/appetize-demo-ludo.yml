@@ -1,0 +1,58 @@
+name: Ludo Cheer iOS simulator demo
+on:
+  push:
+    branches:
+      - codex/appetize-demo-20261205-ludo
+    paths:
+      - .github/workflows/appetize-demo-ludo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: client-flutter
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      BUNDLE_GEMFILE: ${{ github.workspace }}/client-flutter/ios/Gemfile
+      FLUTTER_XCODE_ARCHS: arm64
+      FLUTTER_XCODE_EXCLUDED_ARCHS: x86_64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Add the pinned CocoaPods command
+        run: |
+          bundle binstubs cocoapods --path="$RUNNER_TEMP/ios-tools"
+          echo "$RUNNER_TEMP/ios-tools" >> "$GITHUB_PATH"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+      - name: Build the unsigned iPhone Simulator app
+        run: |
+          flutter pub get
+          flutter build ios --simulator --debug --no-codesign --build-name=1.0.0 --dart-define=LEVELPLAY_PRODUCTION=false
+      - name: Verify and archive the simulator app
+        run: |
+          set -euo pipefail
+          app=build/ios/iphonesimulator/Runner.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app/Info.plist")" = iphonesimulator
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.corsairlabs.ludocheer
+          xcrun vtool -arch arm64 -show-build "$app/Runner" | grep IOSSIMULATOR
+          COPYFILE_DISABLE=1 tar -C build/ios/iphonesimulator -czf "$RUNNER_TEMP/ludo-cheer-ios-simulator.tar.gz" Runner.app
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ludo-cheer-ios-simulator
+          path: ${{ runner.temp }}/ludo-cheer-ios-simulator.tar.gz
+          if-no-files-found: error
+          retention-days: 2
