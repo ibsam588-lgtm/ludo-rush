@@ -22,6 +22,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
     let messenger = engineBridge.applicationRegistrar.messenger()
+    SceneDelegate.installRoomLinks(messenger)
     FlutterMethodChannel(name: "ludo_rush/soundtrack", binaryMessenger: messenger)
       .setMethodCallHandler { [weak self] call, result in
         self?.handleSoundtrack(call, result: result)

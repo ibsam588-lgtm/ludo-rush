@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
+import '../widgets/play_lesson.dart';
 import '../models/game_snapshot.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../widgets/snakes_ladders_board.dart';
 import '../widgets/dice_widget.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/six_celebration.dart';
+import '../widgets/board_cheer.dart';
 import '../data/table_reactions.dart';
 import '../widgets/match_style.dart';
 import '../widgets/private_room_invite.dart';
@@ -46,9 +48,36 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   MatchMoment? _moment;
   int _avatarSequence = 0;
   Timer? _momentTimer;
+  Timer? _cheerTimer;
+  TableCheer? _signature;
+  String? _previousSixBy;
+  String? _reactionSender;
+  int _bubbleSequence = 0;
+
+  void _offerCheer(TableCheer cheer) {
+    _cheerTimer?.cancel();
+    setState(() => _signature = cheer);
+    _cheerTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _signature = null);
+    });
+  }
+
+  void _sendEmoji(String emoji) {
+    final state = context.read<AppState>();
+    if (state.isSpectator) return;
+    SoundService.tap();
+    if (_signature?.emoji == emoji) {
+      _cheerTimer?.cancel();
+      _signature = null;
+    }
+    state.sendReaction(emoji);
+    _showQuickBubble(emoji, isEmoji: true, sender: state.playerId);
+  }
 
   void _showMoment(MatchMoment moment) {
     _momentTimer?.cancel();
+    if (moment.mood == AvatarMood.capture) _offerCheer(TableCheer.knockout);
+    if (moment.mood == AvatarMood.home) _offerCheer(TableCheer.home);
     setState(() {
       _moment = moment;
       _avatarSequence++;
@@ -111,6 +140,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   void dispose() {
     _quickBubbleTimer?.cancel();
     _momentTimer?.cancel();
+    _cheerTimer?.cancel();
     _boardScroll.dispose();
     _clockTimer?.cancel();
     _bgCtrl.dispose();
@@ -144,6 +174,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           final rollValue = state.lastRollValue;
           final rollerId = state.lastRollPlayerId;
           if (rollSequence != _prevRollSequence && rollValue > 0) {
+            final streak = rollValue == 6 &&
+                rollerId != null &&
+                rollerId == _previousSixBy &&
+                rollSequence == _prevRollSequence + 1;
+            _previousSixBy = rollValue == 6 ? rollerId : null;
             _prevRollSequence = rollSequence;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
@@ -157,6 +192,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   if (rollValue == 6) _sixSequence++;
                 });
                 if (rollValue == 6) {
+                  if (streak) _offerCheer(TableCheer.streak);
                   final roller =
                       snapshot.seats.where((s) => s.playerId == rollerId);
                   if (roller.isNotEmpty)
@@ -171,12 +207,12 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               state.lastReactionText != null &&
               state.lastReactionPlayerId != state.playerId) {
             _prevReactionSequence = reactionSequence;
+            final text = state.lastReactionText!;
+            final sender = state.lastReactionPlayerId;
+            final isEmoji = state.lastReactionIsEmoji;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
-                _showQuickBubble(
-                  state.lastReactionText!,
-                  isEmoji: state.lastReactionIsEmoji,
-                );
+                _showQuickBubble(text, isEmoji: isEmoji, sender: sender);
               }
             });
           }
@@ -194,7 +230,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             mySeat != null ? AppColors.seatColor(mySeat) : goldColor;
         final snakesTable = snapshot?.mode == AppState.snakesLaddersMode;
         if (snapshot?.status == 'playing' &&
-            !state.gameTutorialSeen &&
+            state.privateInviteCode == null && !state.isSpectator &&
+            !(snakesTable ? state.snakesTutorialSeen : state.gameTutorialSeen) &&
             !_tutorialScheduled) {
           _tutorialScheduled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -271,10 +308,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                           actionHeight -
                                           26));
                           final boardHeight = boardWidth * boardAspect;
-                          final board = snakesTable
+                          final surface = snakesTable
                               ? SnakesLaddersBoard(
                                   snapshot: snapshot,
                                   mySeat: mySeat,
+                                  tokenStyle: state.tokenStyle,
                                   onMotionChanged: _onMotionChanged,
                                   onUserTouch: _pauseSnakeAutoFollow,
                                   boardTheme: state.snakesBoardTheme,
@@ -283,11 +321,30 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                               : LudoBoard(
                                   snapshot: snapshot,
                                   mySeat: mySeat,
+                                  tokenStyle: state.tokenStyle,
                                   onMotionChanged: _onMotionChanged,
                                   boardTheme: state.ludoBoardTheme,
                                   onPieceTap: state.movePiece,
                                   showWaitingOverlay: false,
                                 );
+
+                          final sender = snapshot?.seats
+                              .where((seat) => seat.playerId == _reactionSender)
+                              .firstOrNull;
+                          final board = Stack(fit: StackFit.expand, children: [
+                            surface,
+                            if (_quickBubbleIsEmoji && _quickBubbleText != null)
+                              BoardCheer(
+                                key: ValueKey(_bubbleSequence),
+                                emoji: _quickBubbleText!,
+                                sender: sender == null
+                                    ? state.displayName
+                                    : state.publicSeatName(sender),
+                                color: sender == null
+                                    ? seatColor
+                                    : AppColors.seatColor(sender.seat),
+                              ),
+                          ]);
 
                           // On a wide window the portrait stack leaves almost
                           // no room for the board. Put the board beside the
@@ -400,6 +457,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                     turnPulse: _turnPulse,
                                     height: landscapeActionHeight,
                                     onEmoji: () => _showEmojiPicker(context),
+                                    signature: _signature,
+                                    onCheer: _sendEmoji,
                                     onChat: () => _showChatPicker(context),
                                   ),
                                 ])),
@@ -534,6 +593,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                 turnPulse: _turnPulse,
                                 height: actionHeight,
                                 onEmoji: () => _showEmojiPicker(context),
+                                signature: _signature,
+                                onCheer: _sendEmoji,
                                 onChat: () => _showChatPicker(context),
                               ),
                               const SizedBox(height: 8),
@@ -544,7 +605,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                     ),
                     Positioned.fill(
                         child: SixCelebration(sequence: _sixSequence)),
-                    if (_quickBubbleText != null)
+                    if (_quickBubbleText != null && !_quickBubbleIsEmoji)
                       Positioned(
                         left: 18,
                         right: 18,
@@ -552,7 +613,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                         child: IgnorePointer(
                           child: _QuickBubble(
                             text: _quickBubbleText!,
-                            isEmoji: _quickBubbleIsEmoji,
                             color: seatColor,
                           ),
                         ),
@@ -602,9 +662,12 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   Future<void> _showFirstMatchGuide(
       BuildContext context, AppState state, bool snakes) async {
-    state.markGameTutorialSeen();
-    final steps = snakes
-        ? const [
+    if (!snakes) {
+      state.markGameTutorialSeen();
+      return showPlayLesson(context);
+    }
+    state.markSnakesTutorialSeen();
+    const steps = [
             (
               Icons.casino_rounded,
               'Roll once',
@@ -619,23 +682,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               Icons.my_location_rounded,
               'Follow your token',
               'The board follows you. Use the target button any time.'
-            ),
-          ]
-        : const [
-            (
-              Icons.casino_rounded,
-              'Roll the dice',
-              'A six brings a goti onto the board.'
-            ),
-            (
-              Icons.touch_app_rounded,
-              'Choose a goti',
-              'Highlighted gotis are legal moves.'
-            ),
-            (
-              Icons.flag_rounded,
-              'Reach home',
-              'Bring all four gotis home to win.'
             ),
           ];
     await showModalBottomSheet<void>(
@@ -657,8 +703,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              LocalizedText(snakes ? 'Your first Snakes match' : 'Your first Ludo match',
-                  style: const TextStyle(
+              const LocalizedText('Your first Snakes match',
+                  style: TextStyle(
                       color: Colors.white,
                       fontSize: 21,
                       fontWeight: FontWeight.w900)),
@@ -692,11 +738,14 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     );
   }
 
-  void _showQuickBubble(String text, {bool isEmoji = false}) {
+  void _showQuickBubble(String text, {bool isEmoji = false, String? sender}) {
     _quickBubbleTimer?.cancel();
     setState(() {
       _quickBubbleText = text;
-      _quickBubbleIsEmoji = isEmoji;
+      _bubbleSequence++;
+      _reactionSender = sender;
+      _quickBubbleIsEmoji = isEmoji &&
+          (tableEmojis.contains(text) || TableCheer.parse(text) != null);
     });
     _quickBubbleTimer = Timer(const Duration(milliseconds: 2200), () {
       if (!mounted) return;
@@ -709,45 +758,55 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   void _showEmojiPicker(BuildContext context) {
     final state = context.read<AppState>();
-    const emojis = tableEmojis;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
+        void send(String emoji) {
+          Navigator.pop(sheetContext);
+          if (mounted && !state.isSpectator) _sendEmoji(emoji);
+        }
+
         return _GameActionSheet(
-          title: 'Emoji',
-          child: GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 4,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.15,
-            children: [
-              for (final emoji in emojis)
-                GestureDetector(
-                  onTap: () {
-                    SoundService.tap();
-                    Navigator.pop(sheetContext);
-                    state.sendReaction(emoji);
-                    _showQuickBubble(emoji, isEmoji: true);
-                  },
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: const Color(0xAA250631),
-                      border: Border.all(color: const Color(0x55FFD426)),
-                    ),
-                    child: LocalizedText(
-                      emoji,
-                      style: const TextStyle(fontSize: 30),
+          title: 'Cheers',
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              for (final cheer in TableCheer.alwaysAvailable)
+                Expanded(child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: CheerButton(
+                    cheer: cheer,
+                    onTap: () => send(cheer.emoji),
+                  ),
+                )),
+            ]),
+            const SizedBox(height: 12),
+            GridView.count(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 4,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.15,
+              children: [
+                for (final emoji in tableEmojis)
+                  GestureDetector(
+                    onTap: () => send(emoji),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        color: const Color(0xAA250631),
+                        border: Border.all(color: const Color(0x55FFD426)),
+                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 30)),
                     ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ]),
         );
       },
     );
@@ -1376,12 +1435,10 @@ class _SheetButton extends StatelessWidget {
 
 class _QuickBubble extends StatelessWidget {
   final String text;
-  final bool isEmoji;
   final Color color;
 
   const _QuickBubble({
     required this.text,
-    required this.isEmoji,
     required this.color,
   });
 
@@ -1389,7 +1446,9 @@ class _QuickBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 360),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 360),
       curve: Curves.elasticOut,
       builder: (context, value, child) {
         final scale = 0.70 + value * 0.30;
@@ -1401,12 +1460,9 @@ class _QuickBubble extends StatelessWidget {
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 280),
-          padding: EdgeInsets.symmetric(
-            horizontal: isEmoji ? 18 : 16,
-            vertical: isEmoji ? 8 : 11,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(isEmoji ? 24 : 18),
+            borderRadius: BorderRadius.circular(18),
             gradient: const LinearGradient(
               colors: [Color(0xF02D0A35), Color(0xF0110618)],
             ),
@@ -1426,11 +1482,11 @@ class _QuickBubble extends StatelessWidget {
           child: LocalizedText(
             text,
             textAlign: TextAlign.center,
-            maxLines: isEmoji ? 1 : 2,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: Colors.white,
-              fontSize: isEmoji ? 38 : 15,
+              fontSize: 15,
               height: 1.05,
               fontWeight: FontWeight.w900,
               shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
@@ -1720,6 +1776,8 @@ class _PlayerHeroBand extends StatelessWidget {
                 ? 'Your turn'
                 : "${active != null && active.isNotEmpty ? state.publicSeatName(active.first) : 'Opponent'}'s turn";
     final ownMoment = moment?.seat == mySeat ? moment : null;
+    final helping = myTurn && mySeat != null && snapshot!.isTeam &&
+        snapshot!.movingSeat(mySeat!) != mySeat;
     return AnimatedBuilder(
         animation: snakesTable ? const AlwaysStoppedAnimation(0.5) : pulse,
         builder: (context, _) {
@@ -1771,7 +1829,13 @@ class _PlayerHeroBand extends StatelessWidget {
                                   color: Colors.white,
                                   fontSize: compact ? 18 : 22,
                                   fontWeight: FontWeight.w800))),
-                      if (code != null && !state.localMatchActive)
+                      if (snapshot?.isQuick == true && snapshot!.matchDeadlineAt > 0)
+                        _QuickClock(snapshot: snapshot!)
+                      else if (snapshot?.isTeam == true && mySeat != null)
+                        LocalizedText(mySeat!.isEven ? 'Red + Yellow' : 'Blue + Green',
+                            style: const TextStyle(color: goldColor,
+                                fontSize: 11, fontWeight: FontWeight.w800))
+                      else if (code != null && !state.localMatchActive)
                         _InviteCodeChip(code: code, compact: true)
                     ]),
                     const SizedBox(height: 5),
@@ -1779,7 +1843,7 @@ class _PlayerHeroBand extends StatelessWidget {
                       Expanded(
                         child: Semantics(
                             liveRegion: true,
-                            child: LocalizedText(ownMoment?.label ?? turn,
+                            child: LocalizedText(ownMoment?.label ?? (helping ? 'Help your ally' : turn),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1805,6 +1869,35 @@ class _PlayerHeroBand extends StatelessWidget {
             ]),
           );
         });
+  }
+}
+
+class _QuickClock extends StatelessWidget {
+  final GameSnapshot snapshot;
+  const _QuickClock({required this.snapshot});
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = math.max(0, ((snapshot.matchDeadlineAt -
+                  DateTime.now().millisecondsSinceEpoch) / 1000).ceil());
+    final time = '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
+    return Semantics(
+      label: 'Quick Ludo, $remaining seconds left in the match',
+      child: Container(
+        key: const ValueKey('quick-match-clock'),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: remaining <= 30 ? boardRed : goldColor,
+        ),
+        child: LocalizedText('Quick $time',
+            style: TextStyle(
+              color: remaining <= 30 ? Colors.white : bgDeep,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+            )),
+      ),
+    );
   }
 }
 
@@ -1903,6 +1996,8 @@ class _PlayerActionRow extends StatelessWidget {
   final AnimationController turnPulse;
   final double height;
   final VoidCallback onEmoji;
+  final TableCheer? signature;
+  final ValueChanged<String> onCheer;
   final VoidCallback onChat;
 
   const _PlayerActionRow({
@@ -1919,6 +2014,8 @@ class _PlayerActionRow extends StatelessWidget {
     required this.turnPulse,
     required this.height,
     required this.onEmoji,
+    required this.signature,
+    required this.onCheer,
     required this.onChat,
   });
 
@@ -1947,6 +2044,7 @@ class _PlayerActionRow extends StatelessWidget {
         (snapshot?.seats.where((seat) => !seat.isBot).length ?? 0) >= 2 &&
         (snapshot?.mode == 'classic_4p' ||
             snapshot?.mode == 'rush_4p' ||
+            snapshot?.isTeam == true ||
             snakesTable);
     final enabled = canRoll || canQuickMove || canFillBots;
     final action = canFillBots
@@ -2029,7 +2127,7 @@ class _PlayerActionRow extends StatelessWidget {
                   _DiceActionButton(
                       diceKey: diceKey,
                       value: state.lastRollValue > 0
-                          ? state.lastRollValue
+                          ? diceKey.currentState?.displayValue
                           : snapshot?.diceValue,
                       enabled: enabled,
                       moving: canQuickMove,
@@ -2078,10 +2176,23 @@ class _PlayerActionRow extends StatelessWidget {
                     child: state.isSpectator
                         ? const Icon(Icons.visibility_rounded,
                             color: Colors.white70, size: 30)
-                        : _AutoRollChip(
-                            enabled: state.autoRollEnabled,
-                            compact: true,
-                            onChanged: state.setAutoRollEnabled))),
+                        : Column(mainAxisSize: MainAxisSize.min, children: [
+                            if (signature != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 7),
+                                child: CheerButton(
+                                  key: ValueKey(signature!),
+                                  cheer: signature!,
+                                  signature: true,
+                                  onTap: () => onCheer(signature!.emoji),
+                                ),
+                              ),
+                            _AutoRollChip(
+                              enabled: state.autoRollEnabled,
+                              compact: true,
+                              onChanged: state.setAutoRollEnabled,
+                            ),
+                          ]))),
           ]);
         })),
       ]),
@@ -2154,6 +2265,8 @@ class _OpponentChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = AppColors.seatColor(seat.seat);
     final name = state.publicSeatName(seat);
+    final ally = state.lastSnapshot?.isTeam == true &&
+        state.mySeat != null && state.lastSnapshot!.sameSide(seat.seat, state.mySeat!);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -2228,9 +2341,11 @@ class _OpponentChip extends StatelessWidget {
                     Icon(
                         !seat.connected
                             ? Icons.wifi_off_rounded
-                            : active
-                                ? Icons.play_arrow_rounded
-                                : Icons.circle_outlined,
+                            : ally
+                                ? Icons.group_rounded
+                                : active
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.circle_outlined,
                         color: seat.connected ? goldColor : Colors.white54,
                         size: 14),
                     const SizedBox(width: 3),
@@ -2238,9 +2353,11 @@ class _OpponentChip extends StatelessWidget {
                         child: LocalizedText(
                       !seat.connected
                           ? 'Reconnecting'
-                          : active
-                              ? 'Playing'
-                              : 'Waiting',
+                          : ally
+                              ? 'Ally'
+                              : active
+                                  ? 'Playing'
+                                  : 'Waiting',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

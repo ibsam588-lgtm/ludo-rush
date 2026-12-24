@@ -18,6 +18,8 @@ import '../services/sound_service.dart';
 import '../services/soundtrack_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/daily_reward_dialog.dart';
+import '../widgets/season_sheet.dart';
+import '../widgets/play_lesson.dart';
 import '../widgets/levelplay_banner.dart';
 import '../widgets/live_board_preview.dart';
 import '../widgets/snakes_ladders_board.dart' show SnakesBoardThumbnail;
@@ -109,15 +111,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 Positioned.fill(
                   child: _GeneratedLobbyBackground(palette: p),
                 ),
+                if (!MediaQuery.disableAnimationsOf(context) && !state.reducedMotionEnabled)
+                  Positioned.fill(child: IgnorePointer(child: RepaintBoundary(
+                    child: CustomPaint(painter: _Fireflies(_shimmer))))),
                 Positioned.fill(
                   child: SafeArea(
                     bottom: false,
                     child: LayoutBuilder(
                       builder: (context, box) {
                         final compact = box.maxWidth < 370;
-                        final brandHeight = compact ? 74.0 : 88.0;
-                        final hudHeight = 94.0;
-                        final rewardHeight = compact ? 76.0 : 84.0;
+                        final short = box.maxHeight < 510;
+                        final brandHeight = short ? 53.0 : compact ? 64.0 : 72.0;
+                        final hudHeight = short ? 80.0 : 86.0;
+                        final rewardHeight = short ? 61.0 : 70.0;
                         final stageTop = brandHeight + hudHeight + rewardHeight;
                         final stageHeight =
                             math.max(0.0, box.maxHeight - stageTop);
@@ -378,15 +384,25 @@ const _giftShopItems = [
   ),
 ];
 
-List<_FeatureRow> _friendRowsForState(AppState state) {
+_FeatureRow _friendRow(AppState state, SocialPlayer friend, VoidCallback challenge) {
+  final presence = state.friendPresence[friend.id];
+  return _FeatureRow(
+    friend.displayName,
+    switch (presence) {
+      'available' => 'Online and available',
+      'online' => 'Online and busy',
+      _ => 'Offline',
+    },
+    friend.rating.toString(),
+    id: friend.id,
+    challenge: presence == 'available' ? challenge : null,
+  );
+}
+
+List<_FeatureRow> _friendRowsForState(BuildContext context, AppState state) {
   final rows = <_FeatureRow>[
     for (final friend in state.friends)
-      _FeatureRow(
-        friend.displayName,
-        'Accepted friend',
-        friend.rating.toString(),
-        id: friend.id,
-      ),
+      _friendRow(state, friend, () => state.tables.challenge(context, friend.id)),
     for (final request in state.incomingFriendRequests)
       _FeatureRow(
         request.displayName,
@@ -672,7 +688,7 @@ void _showRewardsEconomySheet(BuildContext context, AppState state) {
                       ? 'Daily Coins Ready'
                       : 'Daily Coins Claimed',
                   subtitle:
-                      'One server-verified claim each day adds ${liveState.dailyRewardAmount} coins.',
+                      'Day ${liveState.streakDay} of 7 earns ${liveState.dailyRewardAmount} coins.',
                   accent: boardGreen,
                   icon: Icons.card_giftcard_rounded,
                 ),
@@ -922,7 +938,7 @@ Future<void> _showPrivateRoomSheet(
 ) async {
   var codeInput = '';
   var codeError = false;
-  var players = 2;
+  var mode = 'classic_2p';
   final intent = await showModalBottomSheet<_PrivateRoomIntent>(
     context: context,
     isScrollControlled: true,
@@ -933,9 +949,8 @@ Future<void> _showPrivateRoomSheet(
         padding: EdgeInsets.only(bottom: bottom),
         child: StatefulBuilder(
           builder: (context, setSheetState) {
-            final mode = _privateModeForPlayers(players);
             void enterRoom(String action) {
-              final code = privateRoomCode(codeInput);
+              final code = privateRoomCode(codeInput, beta: state.privateRoomsUseBeta);
               if (code == null) {
                 setSheetState(() => codeError = true);
                 return;
@@ -972,12 +987,34 @@ Future<void> _showPrivateRoomSheet(
                         Expanded(
                           child: _PlayerCountButton(
                             count: count,
-                            selected: players == count,
-                            onTap: () => setSheetState(() => players = count),
+                            selected: mode == _privateModeForPlayers(count),
+                            onTap: () => setSheetState(() => mode = _privateModeForPlayers(count)),
                           ),
                         ),
                         if (count != 4) const SizedBox(width: 8),
                       ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _PlayerCountButton(
+                          count: 2,
+                          label: 'Quick (2)',
+                          selected: mode == AppState.quickLudoMode,
+                          onTap: () => setSheetState(() => mode = AppState.quickLudoMode),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _PlayerCountButton(
+                          count: 4,
+                          label: 'Teams (2 vs 2)',
+                          selected: mode == AppState.teamLudoMode,
+                          onTap: () => setSheetState(() => mode = AppState.teamLudoMode),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -999,7 +1036,7 @@ Future<void> _showPrivateRoomSheet(
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
                     enableSuggestions: false,
-                    inputFormatters: const [PrivateRoomCodeFormatter()],
+                    inputFormatters: [PrivateRoomCodeFormatter(beta: state.privateRoomsUseBeta)],
                     onChanged: (value) {
                       codeInput = value;
                       if (codeError) setSheetState(() => codeError = false);
@@ -1013,7 +1050,9 @@ Future<void> _showPrivateRoomSheet(
                           context, 'Paste invite or enter code'),
                       errorText: codeError
                           ? LudoStringsScope.translate(
-                              context, 'Enter the full six-character code.')
+                              context, codeInput.contains('ludocheer://')
+                                  ? 'Check that you and your friend are using the same version.'
+                                  : 'Enter the full six-character code.')
                           : null,
                       errorStyle: const TextStyle(color: Color(0xFFFFBCB8)),
                       hintStyle: TextStyle(color: Colors.white.withAlpha(140)),
@@ -1617,11 +1656,13 @@ class _GiftShopHeroPainter extends CustomPainter {
 
 class _PlayerCountButton extends StatelessWidget {
   final int count;
+  final String? label;
   final bool selected;
   final VoidCallback onTap;
 
   const _PlayerCountButton({
     required this.count,
+    this.label,
     required this.selected,
     required this.onTap,
   });
@@ -1644,7 +1685,7 @@ class _PlayerCountButton extends StatelessWidget {
           ),
         ),
         child: LocalizedText(
-          '$count Players',
+          label ?? '$count Players',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -2113,11 +2154,23 @@ class _BrandHeader extends StatelessWidget {
               Align(
                 alignment: Alignment.topCenter,
                 child: Transform.scale(
-                  scale: compact ? 0.88 : 1.06,
+                  scale: math.min(1, box.maxHeight / 82),
                   alignment: Alignment.topCenter,
                   child: const _LudoCheerLogo(),
                 ),
               ),
+              Align(
+                  alignment: Alignment.topLeft,
+                  child: IconButton(
+                    tooltip: LudoStringsScope.translate(context, 'How to play'),
+                    onPressed: () async {
+                      final state = context.read<AppState>();
+                      await showPlayLesson(context);
+                      if (context.mounted) state.markGameTutorialSeen();
+                    },
+                    icon: const Icon(Icons.school_rounded),
+                    color: palette.text,
+                  )),
               Align(
                 alignment: Alignment.topRight,
                 child: IconButton(
@@ -2401,8 +2454,8 @@ class _TopHud extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 82,
-      margin: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      margin: const EdgeInsets.fromLTRB(8, 3, 8, 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(
@@ -2750,6 +2803,10 @@ Future<void> _showProfileEditor(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (onSaved == null) ...[
+                      ProfileBadges(state),
+                      const SizedBox(height: 10),
+                    ],
                     Row(
                       children: [
                         _ProfileAvatarPreview(
@@ -3698,7 +3755,9 @@ class _RewardStrip extends StatelessWidget {
                 Expanded(
                   child: _RewardTile(
                     palette: palette,
-                    label: state.canClaimDailyReward ? 'Daily +150' : 'Claimed',
+                    label: state.canClaimDailyReward
+                        ? 'Daily +${state.dailyRewardAmount}'
+                        : 'Claimed',
                     art: _RewardArt.gift,
                     start: const Color(0xFFE93836),
                     end: const Color(0xFFFFB21C),
@@ -3720,11 +3779,22 @@ class _RewardStrip extends StatelessWidget {
                 Expanded(
                   child: _RewardTile(
                     palette: palette,
-                    label: 'Rewards',
+                    label: 'Missions',
+                    art: _RewardArt.shield,
+                    start: const Color(0xFF47E2E6),
+                    end: const Color(0xFF146AD6),
+                    onTap: () => showSeason(context, state),
+                  ),
+                ),
+                SizedBox(width: gap),
+                Expanded(
+                  child: _RewardTile(
+                    palette: palette,
+                    label: 'Season Cup',
                     art: _RewardArt.medal,
                     start: const Color(0xFFFFD426),
                     end: const Color(0xFFE03068),
-                    onTap: () => _showRewardsEconomySheet(context, state),
+                    onTap: () => showSeason(context, state, cup: true),
                   ),
                 ),
               ],
@@ -3790,10 +3860,10 @@ class _RewardTile extends StatelessWidget {
               Positioned.fill(
                   child: CustomPaint(painter: _RewardTilePattern())),
               Align(
-                alignment: const Alignment(0, -0.28),
+                alignment: const Alignment(0, -0.72),
                 child: SizedBox(
-                  width: 48,
-                  height: 44,
+                  width: 34,
+                  height: 28,
                   child: CustomPaint(
                     painter:
                         _RewardIconPainter(art: art, start: start, end: end),
@@ -3801,9 +3871,9 @@ class _RewardTile extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: 5,
-                right: 5,
-                bottom: 9,
+                left: 4,
+                right: 4,
+                bottom: 4,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: LocalizedText(
@@ -4168,6 +4238,81 @@ class _RewardTilePattern extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+class _Fireflies extends CustomPainter {
+  final Animation<double> glow;
+  _Fireflies(this.glow) : super(repaint: glow);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint();
+    for (int i = 0; i < 30; i++) {
+      final phase = i * 2.31 + glow.value * math.pi;
+      final x = size.width * ((i * 37) % 101) / 101 + 6 * math.sin(phase);
+      final y = size.height * ((i * 67) % 103) / 103 - glow.value * 20;
+      final fade = (math.cos(phase) + 1) / 2;
+      ink.color =
+          (i.isEven ? goldColor : Colors.white).withAlpha((fade * 175).round());
+      canvas.drawCircle(Offset(x, y), 1 + fade, ink);
+      if (i % 4 == 0) {
+        canvas.drawLine(Offset(x - 5 * fade, y), Offset(x + 5 * fade, y), ink);
+        canvas.drawLine(Offset(x, y - 5 * fade), Offset(x, y + 5 * fade), ink);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Fireflies oldDelegate) => oldDelegate.glow != glow;
+}
+
+class _SpecialMode extends StatelessWidget {
+  const _SpecialMode(
+      {required this.label,
+      required this.detail,
+      required this.icon,
+      required this.color,
+      required this.onPlay});
+  final String label, detail;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPlay;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: color,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+            side: const BorderSide(color: goldColor, width: 1.6)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPlay,
+          child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.white12, Colors.black12])),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(children: [
+                    Icon(icon, color: goldColor, size: 34),
+                    const SizedBox(width: 5),
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                      LocalizedText(label,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              fontSize: 18)),
+                      LocalizedText(detail,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 12)),
+                    ]),
+                  ]))),
+        ),
+      );
+}
+
 class _LobbyStage extends StatelessWidget {
   final AppState state;
   final _RushPalette palette;
@@ -4187,136 +4332,192 @@ class _LobbyStage extends StatelessWidget {
         final compact = box.maxHeight < 500;
         final rowGap = compact ? 6.0 : 8.0;
         final bottomGap = compact ? 4.0 : 6.0;
-        final baseBigHeight = (box.maxWidth * (narrow ? 0.27 : 0.285))
-            .clamp(94.0, 124.0)
-            .toDouble();
-        final baseSmallHeight = (box.maxWidth * (narrow ? 0.19 : 0.205))
-            .clamp(66.0, 86.0)
-            .toDouble();
-        final idealBoardHeight = (box.maxWidth * (narrow ? 0.72 : 0.74))
-            .clamp(210.0, 292.0)
-            .toDouble();
-        final needed =
-            idealBoardHeight + baseBigHeight + rowGap + baseSmallHeight;
-        final available = math.max(0.0, box.maxHeight - rowGap - bottomGap);
-        final scale = math.min(1.0, available / math.max(1.0, needed - rowGap));
-        // Keep both rows tappable when the banner and safe area leave less
-        // height. Shrink the board preview before shrinking the buttons.
-        final minimum = math.min(48.0, available / 2);
-        final bigHeight = math.max(minimum, baseBigHeight * scale);
-        final smallHeight = math.max(minimum, baseSmallHeight * scale);
-        final boardHeight = math.max(
-          0.0,
-          box.maxHeight - bigHeight - smallHeight - rowGap - bottomGap,
-        );
+        final available =
+            math.max(158.0, box.maxHeight - bottomGap - rowGap * 2);
+        final bigHeight = (available * .26).clamp(60.0, 106.0);
+        final smallHeight = (available * .19).clamp(48.0, 78.0);
+        final specialHeight = (available * .17).clamp(48.0, 68.0);
+        final boardHeight =
+            math.max(0.0, available - bigHeight - smallHeight - specialHeight);
         final sidePadding = narrow ? 10.0 : 14.0;
         final largeGap = narrow ? 8.0 : 12.0;
         final smallGap = narrow ? 6.0 : 8.0;
         return Padding(
           padding: EdgeInsets.fromLTRB(sidePadding, 0, sidePadding, 0),
-          child: Column(
-            children: [
-              SizedBox(
-                height: boardHeight,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    top: compact ? 0 : 4,
-                    bottom: compact ? 5 : 7,
+          child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: boardHeight,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: compact ? 0 : 4,
+                        bottom: compact ? 5 : 7,
+                      ),
+                      child: Semantics(
+                          button: true,
+                          label: 'Ranked leagues',
+                          child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  showSeason(context, state, league: true),
+                              child: Stack(fit: StackFit.expand, children: [
+                                if (boardHeight >= 89)
+                                  _RoyalBoardHero(palette: palette),
+                                Align(
+                                    alignment: boardHeight < 89
+                                        ? Alignment.center
+                                        : Alignment.bottomLeft,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                              color: const Color(0xF2260A40),
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
+                                              border:
+                                                  Border.all(color: goldColor)),
+                                          child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 5),
+                                              child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                        Icons.shield_rounded,
+                                                        color: goldColor,
+                                                        size: 17),
+                                                    const SizedBox(width: 5),
+                                                    LocalizedText(
+                                                        state.league.title,
+                                                        style: const TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 13,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold)),
+                                                    const Icon(
+                                                        Icons
+                                                            .chevron_right_rounded,
+                                                        color: goldColor,
+                                                        size: 17),
+                                                  ]))),
+                                    )),
+                              ]))),
+                    ),
                   ),
-                  child: _RoyalBoardHero(palette: palette),
-                ),
-              ),
-              SizedBox(
-                height: bigHeight,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ModeTile(
-                        palette: palette,
-                        pulse: pulse,
-                        large: true,
-                        label: '2 Player',
-                        headline: '2',
-                        subtitle: '',
-                        start: const Color(0xFFFF3B3F),
-                        end: const Color(0xFFC30C21),
-                        art: _ModeArt.duel,
-                        onTap: () => state.startQuickMatch('classic_2p'),
-                      ),
+                  SizedBox(
+                    height: bigHeight,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ModeTile(
+                            palette: palette,
+                            pulse: pulse,
+                            large: true,
+                            label: '2 Player',
+                            subtitle: '',
+                            start: const Color(0xFFFF3B3F),
+                            end: const Color(0xFFC30C21),
+                            art: _ModeArt.duel,
+                            onTap: () => state.startQuickMatch('classic_2p'),
+                          ),
+                        ),
+                        SizedBox(width: largeGap),
+                        Expanded(
+                          child: _ModeTile(
+                            palette: palette,
+                            pulse: pulse,
+                            large: true,
+                            label: '4 Player',
+                            subtitle: '',
+                            start: const Color(0xFF25C8FF),
+                            end: const Color(0xFF064BC3),
+                            art: _ModeArt.four,
+                            onTap: () => state.startQuickMatch('classic_4p'),
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: largeGap),
-                    Expanded(
-                      child: _ModeTile(
-                        palette: palette,
-                        pulse: pulse,
-                        large: true,
-                        label: '4 Player',
-                        headline: '4',
-                        subtitle: '',
-                        start: const Color(0xFF25C8FF),
-                        end: const Color(0xFF064BC3),
-                        art: _ModeArt.four,
-                        onTap: () => state.startQuickMatch('classic_4p'),
-                      ),
+                  ),
+                  SizedBox(height: rowGap),
+                  SizedBox(
+                      height: specialHeight,
+                      child: Row(children: [
+                        Expanded(
+                            child: _SpecialMode(
+                                label: 'Quick Ludo',
+                                detail: '5 min • 2 tokens',
+                                icon: Icons.bolt_rounded,
+                                color: const Color(0xff007b70),
+                                onPlay: () => state.startSpecialMatch(
+                                    AppState.quickLudoMode))),
+                        SizedBox(width: largeGap),
+                        Expanded(
+                            child: _SpecialMode(
+                                label: 'Teams',
+                                detail: '2 vs 2',
+                                icon: Icons.groups_rounded,
+                                color: const Color(0xffab246a),
+                                onPlay: () => state
+                                    .startSpecialMatch(AppState.teamLudoMode))),
+                      ])),
+                  SizedBox(height: rowGap),
+                  SizedBox(
+                    height: smallHeight,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ModeTile(
+                            palette: palette,
+                            pulse: pulse,
+                            label: 'Private',
+                            subtitle: 'Room code',
+                            start: const Color(0xFF8C35FF),
+                            end: const Color(0xFF5010A8),
+                            art: _ModeArt.private,
+                            onTap: () => unawaited(
+                                _showPrivateRoomSheet(context, state)),
+                          ),
+                        ),
+                        SizedBox(width: smallGap),
+                        Expanded(
+                          child: _ModeTile(
+                            palette: palette,
+                            pulse: pulse,
+                            label: 'Snakes',
+                            subtitle: 'Ladders',
+                            start: const Color(0xFF25D876),
+                            end: const Color(0xFF087C3C),
+                            art: _ModeArt.snakes,
+                            imageAsset:
+                                'assets/images/rush/rush_snakes_ladders_mode_mobile_v1.jpg',
+                            onTap: () => _showSnakesBoardSheet(context, state),
+                          ),
+                        ),
+                        SizedBox(width: smallGap),
+                        Expanded(
+                          child: _ModeTile(
+                            palette: palette,
+                            pulse: pulse,
+                            label: 'Offline',
+                            subtitle: 'Solo vs Bot',
+                            start: const Color(0xFFFFC22D),
+                            end: const Color(0xFFE47B00),
+                            art: _ModeArt.quick,
+                            onTap: () => state.startOfflineMatch('classic_2p'),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              SizedBox(height: rowGap),
-              SizedBox(
-                height: smallHeight,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ModeTile(
-                        palette: palette,
-                        pulse: pulse,
-                        label: 'Private',
-                        headline: '',
-                        subtitle: 'Room code',
-                        start: const Color(0xFF8C35FF),
-                        end: const Color(0xFF5010A8),
-                        art: _ModeArt.private,
-                        onTap: () =>
-                            unawaited(_showPrivateRoomSheet(context, state)),
-                      ),
-                    ),
-                    SizedBox(width: smallGap),
-                    Expanded(
-                      child: _ModeTile(
-                        palette: palette,
-                        pulse: pulse,
-                        label: 'Snakes',
-                        headline: '',
-                        subtitle: 'Ladders',
-                        start: const Color(0xFF25D876),
-                        end: const Color(0xFF087C3C),
-                        art: _ModeArt.snakes,
-                        imageAsset:
-                            'assets/images/rush/rush_snakes_ladders_mode_mobile_v1.jpg',
-                        onTap: () => _showSnakesBoardSheet(context, state),
-                      ),
-                    ),
-                    SizedBox(width: smallGap),
-                    Expanded(
-                      child: _ModeTile(
-                        palette: palette,
-                        pulse: pulse,
-                        label: 'Offline',
-                        headline: '',
-                        subtitle: 'Solo vs Bot',
-                        start: const Color(0xFFFFC22D),
-                        end: const Color(0xFFE47B00),
-                        art: _ModeArt.quick,
-                        onTap: () => state.startOfflineMatch('classic_2p'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: bottomGap),
-            ],
-          ),
+                  ),
+                  SizedBox(height: bottomGap),
+                ],
+              )),
         );
       },
     );
@@ -4345,7 +4546,7 @@ class _HomeTabStage extends StatelessWidget {
         subtitle: 'Online rivals and quick invites',
         accent: const Color(0xFFFFD426),
         icon: Icons.groups_rounded,
-        rows: _friendRowsForState(state),
+        rows: _friendRowsForState(context, state),
         actions: const ['Invite', 'Add', 'Gift', 'Chat', 'Remove'],
         onAction: (context, action) => _handleFeatureAction(context, action),
       );
@@ -4394,7 +4595,7 @@ class _HomeTabStage extends StatelessWidget {
             'FAIR',
           ),
         ],
-        actions: const ['Daily', 'Open Chest', 'Shop'],
+        actions: const ['Daily', 'Open Chest', 'Details'],
         onAction: (context, action) => _handleFeatureAction(context, action),
       );
     }
@@ -4433,6 +4634,9 @@ class _HomeTabStage extends StatelessWidget {
         return;
       case 'Daily':
         showDailyReward(context, state);
+        return;
+      case 'Details':
+        _showRewardsEconomySheet(context, state);
         return;
       case 'Open Chest':
         unawaited(_showChestOpenSheet(context, state));
@@ -4526,10 +4730,11 @@ class _HomeTabStage extends StatelessWidget {
   }
 
   void _showFriendInviteSheet(BuildContext context, AppState state) {
+    unawaited(state.tables.refresh());
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
+      builder: (sheetContext) => ListenableBuilder(listenable: state, builder: (_, __) {
         return _HomeActionSheet(
           title: 'Invite Friends',
           child: Column(
@@ -4544,12 +4749,11 @@ class _HomeTabStage extends StatelessWidget {
               else
                 for (var i = 0; i < state.friends.length; i++) ...[
                   _FeatureListTile(
-                    row: _FeatureRow(
-                      state.friends[i].displayName,
-                      'Invite ready',
-                      state.friends[i].rating.toString(),
-                      id: state.friends[i].id,
-                    ),
+                    row: _friendRow(state, state.friends[i], () {
+                      final friendId = state.friends[i].id;
+                      Navigator.pop(sheetContext);
+                      unawaited(state.tables.challenge(context, friendId));
+                    }),
                     accent: i.isEven ? boardBlue : boardGreen,
                     index: i,
                   ),
@@ -4557,7 +4761,7 @@ class _HomeTabStage extends StatelessWidget {
                 ],
               const SizedBox(height: 10),
               LocalizedText(
-                'Invites create a private room code so friends land on the same table.',
+                'Challenge an available friend to Classic or share a private room link.',
                 style: TextStyle(
                   color: Colors.white.withAlpha(215),
                   fontSize: 12,
@@ -4583,7 +4787,7 @@ class _HomeTabStage extends StatelessWidget {
             ],
           ),
         );
-      },
+      }),
     );
   }
 
@@ -5229,7 +5433,8 @@ class _FeatureRow {
   final String subtitle;
   final String value;
 
-  const _FeatureRow(this.title, this.subtitle, this.value, {this.id});
+  final VoidCallback? challenge;
+  const _FeatureRow(this.title, this.subtitle, this.value, {this.id, this.challenge});
 }
 
 class _FeatureTabStage extends StatelessWidget {
@@ -5505,17 +5710,35 @@ class _FeatureListTile extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.emoji_events_rounded,
-              color: goldColor, size: compact ? 16 : 18),
-          const SizedBox(width: 4),
-          LocalizedText(
-            row.value,
-            style: TextStyle(
-              color: goldColor,
-              fontSize: compact ? 12 : 13,
-              fontWeight: FontWeight.w900,
+          if (row.challenge != null)
+            SizedBox(
+              width: compact ? 84 : 96,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: boardGreen,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: row.challenge,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: LocalizedText('Challenge', maxLines: 1),
+                ),
+              ),
+            )
+          else ...[
+            Icon(Icons.emoji_events_rounded,
+                color: goldColor, size: compact ? 16 : 18),
+            const SizedBox(width: 4),
+            LocalizedText(
+              row.value,
+              style: TextStyle(
+                color: goldColor,
+                fontSize: compact ? 12 : 13,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -5758,7 +5981,6 @@ class _ModeTile extends StatefulWidget {
   final AnimationController pulse;
   final bool large;
   final String label;
-  final String headline;
   final String subtitle;
   final Color start;
   final Color end;
@@ -5770,7 +5992,6 @@ class _ModeTile extends StatefulWidget {
     required this.palette,
     required this.pulse,
     required this.label,
-    required this.headline,
     required this.subtitle,
     required this.start,
     required this.end,
@@ -5823,13 +6044,8 @@ class _ModeTileState extends State<_ModeTile>
             scale: scale,
             child: LayoutBuilder(
               builder: (context, box) {
-                final designHeight = widget.large ? 94.0 : 66.0;
-                final density =
-                    (box.maxHeight / designHeight).clamp(0.66, 1.0).toDouble();
                 final inlineIcon = widget.art == _ModeArt.quick ||
                     widget.art == _ModeArt.private;
-                final showSubtitle =
-                    widget.subtitle.isNotEmpty && box.maxHeight >= 58;
                 return Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(widget.large ? 18 : 14),
@@ -5884,96 +6100,43 @@ class _ModeTileState extends State<_ModeTile>
                                 painter:
                                     _ModePatternPainter(widget.palette.dark))),
                         if (inlineIcon)
+                          Positioned.fill(child: _RoomModeLabel(tile: widget))
+                        else if (widget.large)
                           Positioned.fill(
-                            child: _RoomModeLabel(tile: widget),
-                          )
-                        else if (widget.imageAsset == null &&
-                            (!widget.large || box.maxHeight >= 60))
+                              child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(children: [
+                                        SizedBox(
+                                            width: 76,
+                                            height: 65,
+                                            child: _ModeGlyph(
+                                                art: widget.art, large: true)),
+                                        const SizedBox(width: 16),
+                                        Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              _ModeLabelText(widget.label,
+                                                  large: true),
+                                              const LocalizedText('Online',
+                                                  style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w700)),
+                                            ]),
+                                      ]))))
+                        else
                           Positioned(
-                            left: (widget.large ? 18 : 10) * density,
-                            top: (widget.large ? 13 : 8) * density,
-                            width: (widget.large ? 78 : 38) * density,
-                            height: (widget.large ? 70 : 38) * density,
-                            child: _ModeGlyph(
-                              art: widget.art,
-                              large: widget.large,
-                            ),
-                          ),
-                        if (widget.headline.isNotEmpty && box.maxHeight >= 60)
-                          Positioned(
-                            right: (widget.large ? 15 : 10) * density,
-                            top: (widget.large ? 8 : 9) * density,
-                            child: LocalizedText(
-                              widget.headline,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: (widget.large ? 70 : 25) * density,
-                                fontWeight: FontWeight.w900,
-                                height: 0.9,
-                                shadows: const [
-                                  Shadow(
-                                      color: Color(0xCC4A0038),
-                                      blurRadius: 0,
-                                      offset: Offset(2, 3)),
-                                  Shadow(
-                                      color: Color(0x99000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 4)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        if (!inlineIcon)
-                          Positioned(
-                            left: (widget.large ? 22 : 8) * density,
-                            right: (widget.large && box.maxHeight >= 60 ? 86 : 8) * density,
-                            bottom: (widget.large ? 10 : 6) * density,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: widget.large
-                                  ? CrossAxisAlignment.start
-                                  : CrossAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: widget.large
-                                      ? FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: Alignment.centerLeft,
-                                          child: _ModeLabelText(
-                                            widget.label,
-                                            large: true,
-                                          ),
-                                        )
-                                      : FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: _ModeLabelText(widget.label),
-                                        ),
-                                ),
-                                if (showSubtitle) ...[
-                                  SizedBox(height: 3 * density),
-                                  LocalizedText(
-                                    widget.subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: widget.large
-                                        ? TextAlign.left
-                                        : TextAlign.center,
-                                    style: TextStyle(
-                                      color: Colors.white.withAlpha(210),
-                                      fontSize:
-                                          (widget.large ? 12 : 11) * density,
-                                      fontWeight: FontWeight.w800,
-                                      shadows: const [
-                                        Shadow(
-                                            color: Colors.black54, blurRadius: 3)
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
+                              bottom: 3,
+                              left: 6,
+                              right: 6,
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: _ModeLabelText(widget.label))),
                       ],
                     ),
                   ),

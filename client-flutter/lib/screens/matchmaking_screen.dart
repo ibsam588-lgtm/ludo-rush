@@ -298,7 +298,9 @@ class _WaitingPanel extends StatelessWidget {
                   painter: _SpinnerPainter(pulse.value),
                 ),
               ),
-              if (!state.currentMatchIsBot && state.connecting) ...[
+              if (!state.currentMatchIsBot &&
+                  state.connecting &&
+                  state.privateInviteCode == null) ...[
                 const SizedBox(height: 18),
                 Semantics(
                   button: true,

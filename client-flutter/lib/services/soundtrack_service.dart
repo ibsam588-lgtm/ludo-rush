@@ -87,6 +87,19 @@ abstract final class SoundtrackCatalog {
   static const defaultId = victorySpark;
   static const defaultVolume = 0.28;
 
+  /// Keep the player's chosen music in the lobby, even when their favorite
+  /// track is one of the defaults for gameplay or results.
+  static String forPage(String lobby, String? page, {bool won = false}) {
+    final selected = normalize(lobby);
+    final playing = selected == diceParade ? royalAdventure : diceParade;
+    final celebration = selected == victorySpark ? carnivalCrown : victorySpark;
+    if (page == '/game') return playing;
+    if (page == '/results') {
+      return won ? celebration : (selected == starlightBoardwalk ? luckyDiceDance : starlightBoardwalk);
+    }
+    return selected;
+  }
+
   static const ids = [
     victorySpark,
     royalAdventure,

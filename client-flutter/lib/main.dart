@@ -132,6 +132,7 @@ class LudoCheerApp extends StatelessWidget {
         ],
         debugShowCheckedModeBanner: false,
         navigatorKey: state.navigatorKey,
+        navigatorObservers: [state.musicObserver, state.tables],
         scaffoldMessengerKey: state.scaffoldMessengerKey,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),

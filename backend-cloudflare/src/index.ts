@@ -1,3 +1,4 @@
+import { createRoom } from "./create-room";
 import { buildAppConfig, parsePositiveInt } from "./app-config";
 import { authenticatedPlayerId, issueSession } from "./auth";
 import { ECONOMY } from "./economy";
@@ -436,18 +437,6 @@ async function routeRoomRequest(request: Request, env: Env, url: URL): Promise<R
   roomUrl.pathname = action === "socket" ? "/socket" : "/";
 
   return stub.fetch(new Request(roomUrl, request));
-}
-
-async function createRoom(env: Env, roomId: string, mode: GameMode, region: Region, code?: string, expectedPlayerIds?: string[]): Promise<void> {
-  const id = env.LUDO_ROOMS.idFromName(roomId);
-  const stub = env.LUDO_ROOMS.get(id);
-
-  const response = await stub.fetch("https://room/create", {
-    method: "POST",
-    body: JSON.stringify({ roomId, mode, region, code, expectedPlayerIds }),
-    headers: { "content-type": "application/json" }
-  });
-  if (!response.ok) throw new Error("Could not create the matched room.");
 }
 
 async function ensureMatchmakingUser(

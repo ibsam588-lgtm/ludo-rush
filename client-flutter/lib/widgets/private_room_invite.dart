@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/localized_text.dart';
 import '../l10n/ludo_strings.dart';
 import '../services/app_platform_service.dart';
+import '../services/room_link.dart';
 import 'match_style.dart';
 
 class PrivateRoomInvite extends StatelessWidget {
@@ -36,11 +37,11 @@ class PrivateRoomInvite extends StatelessWidget {
     final instructions = LudoStringsScope.translate(
       context,
       beta
-          ? 'Join me in Ludo Cheer on TestFlight! Open Private, paste the invite and tap Join Code.'
-          : 'Join me in Ludo Cheer! Open Private, paste the invite and tap Join Code.',
+          ? 'Join me in Ludo Cheer on TestFlight! Tap the link or open Private, paste the invite and tap Join Code.'
+          : 'Join me in Ludo Cheer! Tap the link or open Private, paste the invite and tap Join Code.',
     );
     final opened = await AppPlatformService.shareText(
-      '$code — $instructions',
+      '$code — $instructions\n${RoomLink(code, beta: beta)}',
       copyOnFailure: false,
     );
     if (!opened && context.mounted) {
@@ -167,20 +168,27 @@ class PrivateRoomInvite extends StatelessWidget {
 
 // Keep leading zeroes. The code is always first, independent of the locale
 // used for the rest of a shared invitation.
-String? privateRoomCode(String text) {
-  final match = RegExp(r'^([A-Za-z0-9]{6})(?:\s*—|$)').firstMatch(text.trim());
-  return match?.group(1)?.toUpperCase();
+String? privateRoomCode(String text, {bool? beta}) {
+  final last = text.trim().split('\n').last.trim();
+  if (last.startsWith('ludocheer://')) {
+    final link = RoomLink.parse(last);
+    if (link == null || (beta != null && link.beta != beta)) return null;
+    return link.code;
+  }
+  final code = text.trim().split('—').first.trim();
+  return RoomLink.validCode(code) ? code.toUpperCase() : null;
 }
 
 class PrivateRoomCodeFormatter extends TextInputFormatter {
-  const PrivateRoomCodeFormatter();
+  const PrivateRoomCodeFormatter({this.beta});
+  final bool? beta;
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final code = privateRoomCode(newValue.text);
+    final code = privateRoomCode(newValue.text, beta: beta);
     if (code == null || code == newValue.text) return newValue;
     return TextEditingValue(
       text: code,

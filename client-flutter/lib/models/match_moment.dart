@@ -1,6 +1,6 @@
 import 'game_snapshot.dart';
 
-enum AvatarMood { idle, lucky, capture, climb, slide, winner }
+enum AvatarMood { idle, lucky, capture, home, climb, slide, winner }
 
 class MatchMoment {
   final int seat;
@@ -10,7 +10,9 @@ class MatchMoment {
   static MatchMoment? between(GameSnapshot? before, GameSnapshot after) {
     if (before == null ||
         before.mode != after.mode ||
-        before.status != 'playing') return null;
+        before.roomId != after.roomId ||
+        before.status != 'playing')
+      return null;
     if (after.status == 'finished') {
       for (final seat in after.seats) {
         if (seat.playerId == after.winnerPlayerId)
@@ -30,10 +32,16 @@ class MatchMoment {
       }
     } else {
       for (final piece in after.pieces) {
-        if (piece.progress < 0 &&
-            (previous[piece.pieceId]?.progress ?? -1) >= 0) {
+        final old = previous[piece.pieceId];
+        if (old != null && old.progress < 57 && piece.progress >= 57) {
+          return MatchMoment(piece.seat, AvatarMood.home, 'Token home!');
+        }
+        if (piece.progress < 0 && (old?.progress ?? -1) >= 0) {
           return MatchMoment(
-              before.currentTurnSeat, AvatarMood.capture, 'Nice capture!');
+            before.currentTurnSeat,
+            AvatarMood.capture,
+            'Nice capture!',
+          );
         }
       }
     }
@@ -42,10 +50,11 @@ class MatchMoment {
 }
 
 String moodEmoji(AvatarMood mood) => switch (mood) {
-      AvatarMood.lucky => '🎲',
-      AvatarMood.capture => '😎',
-      AvatarMood.climb => '🚀',
-      AvatarMood.slide => '😮',
-      AvatarMood.winner => '👑',
-      AvatarMood.idle => '',
-    };
+  AvatarMood.lucky => '🎲',
+  AvatarMood.capture => '😎',
+  AvatarMood.home => '🏁',
+  AvatarMood.climb => '🚀',
+  AvatarMood.slide => '😮',
+  AvatarMood.winner => '👑',
+  AvatarMood.idle => '',
+};

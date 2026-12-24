@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/economy.dart';
 import '../l10n/localized_text.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -60,7 +61,9 @@ void showDailyReward(BuildContext context, AppState state) {
                               retry
                                   ? Icons.cloud_off_rounded
                                   : awarded
-                                  ? Icons.card_giftcard_rounded
+                                  ? state.streakDay == 7
+                                        ? Icons.redeem_rounded
+                                        : Icons.card_giftcard_rounded
                                   : Icons.check_circle_rounded,
                               size: 56,
                               color: goldColor,
@@ -88,6 +91,74 @@ void showDailyReward(BuildContext context, AppState state) {
                           color: goldColor,
                         ),
                       ),
+                    if (result != null && !retry) ...[
+                      const SizedBox(height: 8),
+                      LocalizedText(
+                        state.streakDay == 7
+                            ? 'Day 7 chest opened!'
+                            : 'Day ${state.streakDay} of 7',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          for (int i = 0; i < 7; i++)
+                            Expanded(
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 1.5,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: i + 1 == state.streakDay
+                                      ? goldColor
+                                      : Colors.white12,
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      i == 6
+                                          ? Icons.redeem_rounded
+                                          : i < state.streakDay
+                                          ? Icons.check_circle_rounded
+                                          : Icons.monetization_on_rounded,
+                                      size: 17,
+                                      color: i + 1 == state.streakDay
+                                          ? bgDeep
+                                          : goldColor,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    FittedBox(
+                                      child: Text(
+                                        '${GameEconomy.dailySchedule[i]}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: i + 1 == state.streakDay
+                                              ? bgDeep
+                                              : Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const LocalizedText(
+                        'Claim on consecutive days. A missed day restarts the streak.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
                     if (retry)
                       const Padding(
                         padding: EdgeInsets.only(top: 8),

@@ -98,6 +98,15 @@ void main() {
         expect(privateRoomCode(shared.single), '001234');
         expect(shared.single, contains('Join Code'));
         expect(shared.single.contains('TestFlight'), beta);
+        expect(
+          shared.single,
+          contains(
+            beta
+                ? 'ludocheer://join/beta/001234'
+                : 'ludocheer://join/live/001234',
+          ),
+        );
+        expect(privateRoomCode(shared.single, beta: !beta), isNull);
         expect(copied, ['001234']);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -143,6 +152,14 @@ void main() {
       await tap('Private');
       await tap('Create Code');
       expect(state.created, 'classic_2p');
+      await tap('Private');
+      await tap('Quick (2)');
+      await tap('Create Code');
+      expect(state.created, AppState.quickLudoMode);
+      await tap('Private');
+      await tap('Teams (2 vs 2)');
+      await tap('Create Code');
+      expect(state.created, AppState.teamLudoMode);
       await tap('Private');
       final field = find.byType(TextField);
       await tester.enterText(field, '12345');

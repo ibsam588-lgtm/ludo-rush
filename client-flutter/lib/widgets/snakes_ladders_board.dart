@@ -6,6 +6,8 @@ import '../models/game_snapshot.dart';
 import '../theme/app_theme.dart';
 import 'adventure_board_art.dart';
 import 'board_motion.dart';
+import '../data/token_style.dart';
+import 'token_art.dart';
 
 const _snakesTitlePlaqueAsset =
     'assets/images/rush/rush_snakes_ladders_title_plaque_mobile_v1.png';
@@ -64,6 +66,7 @@ class SnakesLaddersBoard extends StatefulWidget {
   final GameSnapshot? snapshot;
   final int? mySeat;
   final String boardTheme;
+  final TokenStyle tokenStyle;
   final bool showTitle;
   final bool showPieces;
   final bool animate;
@@ -76,6 +79,7 @@ class SnakesLaddersBoard extends StatefulWidget {
     required this.snapshot,
     required this.mySeat,
     this.boardTheme = 'carnival',
+    this.tokenStyle = TokenStyle.classic,
     this.showTitle = true,
     this.showPieces = true,
     this.animate = true,
@@ -379,6 +383,7 @@ class _SnakesLaddersBoardState extends State<SnakesLaddersBoard>
         frameImage: _frameImage,
         pieceImages: _pieceImages,
         boardTheme: widget.boardTheme,
+        tokenStyle: widget.tokenStyle,
         showTitle: widget.showTitle,
         showPieces: widget.showPieces,
         piecesLayer: piecesLayer,
@@ -485,6 +490,7 @@ class _SnakesLaddersPainter extends CustomPainter {
   final ui.Image? frameImage;
   final Map<int, ui.Image> pieceImages;
   final String boardTheme;
+  final TokenStyle tokenStyle;
   final bool showTitle;
   final bool showPieces;
   final bool piecesLayer;
@@ -502,6 +508,7 @@ class _SnakesLaddersPainter extends CustomPainter {
     required this.frameImage,
     required this.pieceImages,
     required this.boardTheme,
+    required this.tokenStyle,
     required this.showTitle,
     required this.showPieces,
     required this.piecesLayer,
@@ -2067,6 +2074,10 @@ class _SnakesLaddersPainter extends CustomPainter {
       p,
     );
 
+    if (seat == mySeat && tokenStyle != TokenStyle.classic) {
+      paintToken(canvas, c, r, color, tokenStyle);
+      return;
+    }
     final image = pieceImages[seat.clamp(0, 3)];
     if (image != null) {
       final imageH = r * 2.62;
@@ -2265,6 +2276,7 @@ class _SnakesLaddersPainter extends CustomPainter {
     return oldDelegate.motionRevision != motionRevision ||
         oldDelegate.snapshot != snapshot ||
         oldDelegate.mySeat != mySeat ||
+        oldDelegate.tokenStyle != tokenStyle ||
         oldDelegate.pulse != pulse ||
         oldDelegate.frameImage != frameImage ||
         oldDelegate.pieceImages != pieceImages ||

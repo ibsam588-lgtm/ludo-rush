@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -21,10 +22,16 @@ class DiceWidget extends StatefulWidget {
 class DiceWidgetState extends State<DiceWidget>
     with SingleTickerProviderStateMixin {
   int _displayValue = 0;
-  bool _isRolling = false;
-  late final AnimationController _bounceCtrl;
-  late final Animation<double> _bounce;
-  final List<Timer> _rollTimers = [];
+  int? _target;
+  Timer? _landing;
+  static const _duration = Duration(milliseconds: 660);
+  late final _roll = AnimationController(vsync: this, duration: _duration);
+  late final _size = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.05), weight: 40),
+    TweenSequenceItem(tween: Tween(begin: 1.05, end: .96), weight: 35),
+    TweenSequenceItem(tween: Tween(begin: .96, end: 1.025), weight: 12),
+    TweenSequenceItem(tween: Tween(begin: 1.025, end: 1.0), weight: 13),
+  ]).animate(_roll);
 
   int get displayValue => _displayValue;
 
@@ -32,100 +39,159 @@ class DiceWidgetState extends State<DiceWidget>
   void initState() {
     super.initState();
     _displayValue = widget.value ?? 0;
-    _bounceCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 320),
-    );
-    _bounce = TweenSequence<double>([
-      TweenSequenceItem(
-          tween: Tween(begin: 1.0, end: 1.12)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 40),
-      TweenSequenceItem(
-          tween: Tween(begin: 1.12, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeInOut)),
-          weight: 60),
-    ]).animate(_bounceCtrl);
   }
 
   @override
   void didUpdateWidget(DiceWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_isRolling && widget.value != null && widget.value != oldWidget.value)
+    if (_target == null &&
+        widget.value != null &&
+        widget.value != oldWidget.value) {
       _displayValue = widget.value!;
+    }
   }
 
   @override
   void dispose() {
-    for (final timer in _rollTimers) {
-      timer.cancel();
-    }
-    _rollTimers.clear();
-    _bounceCtrl.dispose();
+    _landing?.cancel();
+    _roll.dispose();
     super.dispose();
   }
 
   void setValue(int v) {
-    if (mounted) setState(() => _displayValue = v);
+    if (!mounted) return;
+    _landing?.cancel();
+    _roll.reset();
+    setState(() {
+      _target = null;
+      _displayValue = v;
+    });
   }
 
   void startRoll(int finalValue, VoidCallback onDone) {
-    for (final timer in _rollTimers) {
-      timer.cancel();
-    }
-    _rollTimers.clear();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _isRolling = false;
-      _bounceCtrl.reset();
+    _landing?.cancel();
+    void land() {
+      if (!mounted) return;
       setValue(finalValue);
       onDone();
+    }
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      land();
       return;
     }
-    _isRolling = true;
-    const seq = [3, 1, 5, 2, 6, 4, 1, 3, 5, 2, 4];
-    final frames = [...seq, finalValue];
-    for (int i = 0; i < frames.length; i++) {
-      final face = frames[i];
-      final isLast = i == frames.length - 1;
-      final timer = Timer(Duration(milliseconds: 55 * (i + 1)), () {
-        if (!mounted) return;
-        setState(() => _displayValue = face);
-        if (isLast) {
-          _isRolling = false;
-          _bounceCtrl.forward(from: 0);
-          onDone();
-        }
-      });
-      _rollTimers.add(timer);
-    }
+    setState(() => _target = finalValue);
+    _roll.forward(from: 0);
+    // Game input must unlock even if this subtree temporarily stops ticking.
+    _landing = Timer(_duration, land);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _bounce,
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: CustomPaint(
-          painter: _DicePainter(_displayValue, widget.skin),
-        ),
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: _size,
+    child: SizedBox.square(
+      dimension: widget.size,
+      child: CustomPaint(
+        painter: _DicePainter(_displayValue, _target, widget.skin, _roll),
       ),
-    );
-  }
+    ),
+  );
 }
 
-// ── Dice face painter ──────────────────────────────────────────────────────────
-
+/// A rigid cube. Opposite faces always sum to seven, including mid-roll.
 class _DicePainter extends CustomPainter {
   final int value;
+  final int? target;
   final String skin;
-  _DicePainter(this.value, this.skin);
+  final Animation<double> roll;
+  _DicePainter(this.value, this.target, this.skin, this.roll)
+    : super(repaint: roll);
+
+  static const _quarter = math.pi / 2;
+  static const _angles = <(double, double)>[
+    (0, 0),
+    (0, 0),
+    (-_quarter, 0),
+    (0, -_quarter),
+    (0, _quarter),
+    (_quarter, 0),
+    (0, math.pi),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..isAntiAlias = true;
     final palette = _DiceSkinPalette.from(skin);
+    final s = size.shortestSide;
+    final t = target == null ? 1.0 : roll.value;
+    final arc = (t / .75).clamp(0.0, 1.0);
+    final rebound = ((t - .75) / .25).clamp(0.0, 1.0);
+    final lift = 4 * arc * (1 - arc) + .15 * math.sin(math.pi * rebound);
+    final tilt = 1 - Curves.easeOutCubic.transform(arc);
+    final result = (target ?? value).clamp(0, 6);
+    final (startPitch, startYaw) = _angles[value.clamp(0, 6)];
+    final (endPitch, endYaw) = _angles[result];
+    final pitch = endPitch + (startPitch - endPitch) * tilt;
+    final yaw = endYaw + (startYaw - endYaw) * tilt;
+    final side = s * (.68 - .13 * lift);
+    final center = size.center(Offset.zero);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: center.translate(0, .40 * s),
+        width: side * (1 - .26 * lift),
+        height: s * .14,
+      ),
+      Paint()
+        ..color = palette.shadow.withValues(
+          alpha: palette.shadow.a * (1 - .65 * lift),
+        )
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * .035),
+    );
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy - s * (.02 + .17 * lift));
+    canvas.scale(side);
+    final rotation = Matrix4.identity()
+      ..setEntry(3, 2, -.14)
+      ..rotateZ(
+        .56 * math.sin(tilt * math.pi) + .08 * math.sin(2 * math.pi * rebound),
+      )
+      ..rotateX(-.22 + 2 * math.pi * tilt)
+      ..rotateY(-.26 - 4 * math.pi * tilt)
+      ..rotateX(pitch)
+      ..rotateY(yaw);
+
+    for (var face = 1; face <= 6; face++) {
+      final (x, y) = _angles[face];
+      final plane = rotation.clone()
+        ..rotateY(-y)
+        ..rotateX(-x);
+      final facing = plane.entry(2, 2);
+      if (facing <= .07) continue;
+      plane.translateByDouble(0, 0, .5, 1);
+      canvas.save();
+      canvas.transform(plane.storage);
+      canvas.scale(.0125);
+      canvas.translate(-50, -50);
+      final shade = .35 * (1 - facing) + .17 * plane.entry(0, 2);
+      _paintFace(
+        canvas,
+        result == 0 && face == 1 ? 0 : face,
+        palette,
+        shade.clamp(0.0, .46),
+      );
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  void _paintFace(
+    Canvas canvas,
+    int value,
+    _DiceSkinPalette palette,
+    double shade,
+  ) {
+    const size = Size.square(100);
+    final paint = Paint()..isAntiAlias = true;
     final s = size.shortestSide;
     final pad = s * 0.10;
     final left = (size.width - s) / 2 + pad;
@@ -134,13 +200,12 @@ class _DicePainter extends CustomPainter {
     final bottom = (size.height + s) / 2 - pad;
     final cw = right - left;
     final ch = bottom - top;
-    final rad = cw * 0.22;
+    final rad = cw * 0.11;
     final r = Rect.fromLTRB(left, top, right, bottom);
 
-    // Drop shadow
-    paint.color = palette.shadow;
-    canvas.drawRRect(
-        RRect.fromRectXY(r.translate(0, s * 0.06), rad, rad), paint);
+    // A narrow bevel closes the seams between adjacent faces.
+    paint.color = Color.lerp(palette.rim, Colors.black, .25)!;
+    canvas.drawRRect(RRect.fromRectXY(r.inflate(.35), 3, 3), paint);
 
     paint.color = Colors.white;
     // Face with selected skin gradient
@@ -165,11 +230,15 @@ class _DicePainter extends CustomPainter {
 
     // Rim
     paint.style = PaintingStyle.stroke;
-    paint.strokeWidth = s * 0.055;
+    paint.strokeWidth = s * 0.035;
     paint.color = palette.rim;
     canvas.drawRRect(RRect.fromRectXY(r, rad, rad), paint);
     paint.style = PaintingStyle.fill;
 
+    if (shade > 0) {
+      paint.color = Colors.black.withValues(alpha: shade);
+      canvas.drawRRect(RRect.fromRectXY(r, 3, 3), paint);
+    }
     if (value < 1 || value > 6) {
       final cx = left + cw / 2;
       final cy = top + ch / 2;
@@ -188,9 +257,10 @@ class _DicePainter extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectXY(
           Rect.fromCenter(
-              center: Offset(cx, cy + ch * 0.20),
-              width: cw * 0.54,
-              height: ch * 0.10),
+            center: Offset(cx, cy + ch * 0.20),
+            width: cw * 0.54,
+            height: ch * 0.10,
+          ),
           3,
           3,
         ),
@@ -235,7 +305,7 @@ class _DicePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DicePainter old) =>
-      old.value != value || old.skin != skin;
+      old.value != value || old.skin != skin || old.target != target;
 }
 
 List<double> _evenColorStops(int count) {

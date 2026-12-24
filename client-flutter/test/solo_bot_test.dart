@@ -58,7 +58,7 @@ void main() {
 
       expect(find.text('Solo vs Bot').hitTestable(), findsOneWidget);
       await _tap(tester, 'Offline');
-      for (final option in ['Easy', 'Medium', 'Hard']) {
+      for (final option in ['Easy', 'Medium', 'Hard', 'Extreme']) {
         expect(find.text(option).hitTestable(), findsOneWidget);
       }
       await _tap(tester, 'Easy');

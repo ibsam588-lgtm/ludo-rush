@@ -1,3 +1,23 @@
+/// Use emoji as the wire format so older clients still display every cheer.
+enum TableCheer {
+  laugh('🤣', 'Laugh', '😆'),
+  celebrate('🎊', 'Celebrate', '✨'),
+  tease('😜', 'Tease', '🙃'),
+  congratulate('🤗', 'Congrats', '👏'),
+  knockout('💥', 'Knockout!', '⭐'),
+  streak('🎲🔥', 'Six streak!', '🔥'),
+  home('🏁', 'Token home!', '🏠');
+
+  const TableCheer(this.emoji, this.label, this.spark);
+  final String emoji;
+  final String label;
+  final String spark;
+
+  static const alwaysAvailable = [laugh, celebrate, tease, congratulate];
+  static TableCheer? parse(String emoji) =>
+      values.where((cheer) => cheer.emoji == emoji).firstOrNull;
+}
+
 const tableEmojis = [
   '😀',
   '😂',
