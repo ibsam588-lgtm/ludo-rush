@@ -423,6 +423,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int lastRollSequence = 0;
   bool _matchResultTracked = false;
   MatchRewards? lastMatchRewards;
+  SeasonCheckpoint? _seasonAtStart;
 
   // Navigation
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -1108,9 +1109,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _recordCapture(GameSnapshot before, GameSnapshot after) {
     final seat = mySeat;
-    if (!isSpectator &&
-        seat != null &&
-        season.recordCapture(before, after, seat)) {
+    if (isSpectator || seat == null) return;
+    _seasonAtStart ??= SeasonCheckpoint(season, wins);
+    if (season.recordCapture(before, after, seat)) {
       _saveSeason();
     }
   }
@@ -2804,6 +2805,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     localMatchActive = false;
     final previousCoins = coins;
     final previousRating = rating;
+    final checkpoint = _seasonAtStart ?? SeasonCheckpoint(season, wins);
     gamesPlayed++;
     final won = snap.didWin(playerId);
     final forfeited = snap.forfeitedBy(playerId);
@@ -2833,6 +2835,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     lastMatchRewards = MatchRewards(
         coins: coins - previousCoins,
         rating: rating - previousRating,
+        progress: checkpoint.result(season, wins),
         practice: !economyEligible);
     final opponents = snap.seats
         .where((seat) => seat.playerId != playerId)
@@ -2922,6 +2925,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     reactionSequence = 0;
     _matchResultTracked = false;
     lastMatchRewards = null;
+    _seasonAtStart = null;
     notifyListeners();
   }
 

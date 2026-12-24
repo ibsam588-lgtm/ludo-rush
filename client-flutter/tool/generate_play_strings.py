@@ -29,7 +29,7 @@ LITERAL = re.compile(r"(?<![A-Za-z0-9])(['\"])((?:\\.|(?!\1).)*?)\1", re.S)
 
 
 def is_ui_text(value: str) -> bool:
-    if value in {"Ludo Cheer", "LUDO CHEER"} or value.endswith(" USD"):
+    if value in {"Ludo Cheer", "LUDO CHEER", "Roboto"} or value.endswith(" USD"):
         return False
     if not 2 <= len(value) <= 180 or "\n" in value or "$" in value or "\\" in value:
         return False

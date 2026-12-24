@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Ludo Cheer</string>
-    <string name="ludo_ui_35589afe1eb3" formatted="false"> vs </string>
+    <string name="ludo_ui_49b1e6bfc7e8" formatted="false">&amp; Ladders</string>
+    <string name="ludo_ui_abdd7eb0dc9d" formatted="false">+1 season star</string>
+    <string name="ludo_ui_1752de6ba52a" formatted="false">1 capture</string>
     <string name="ludo_ui_00c011af5d7e" formatted="false">1,200 coins</string>
     <string name="ludo_ui_20950ea29498" formatted="false">150–500 coins</string>
     <string name="ludo_ui_1df12c7cbe7f" formatted="false">2 Player</string>
@@ -77,6 +79,7 @@
     <string name="ludo_ui_639892c312cb" formatted="false">Back to Lobby</string>
     <string name="ludo_ui_f6be1be64443" formatted="false">Backend health check failed</string>
     <string name="ludo_ui_237724107d5a" formatted="false">Bad state: </string>
+    <string name="ludo_ui_4e60f82060bc" formatted="false">Badge unlocked</string>
     <string name="ludo_ui_1f797564f784" formatted="false">Bahamas</string>
     <string name="ludo_ui_3ae11c725c30" formatted="false">Bahrain</string>
     <string name="ludo_ui_fa6c3752cd00" formatted="false">Bangladesh</string>
@@ -91,7 +94,13 @@
     <string name="ludo_ui_82dd2cdf36f9" formatted="false">Block</string>
     <string name="ludo_ui_99613c74ce01" formatted="false">Blocked</string>
     <string name="ludo_ui_a12279b18c9c" formatted="false">Blue + Green</string>
-    <string name="ludo_ui_d2004f363ba8" formatted="false">Blue token</string>
+    <string name="ludo_ui_9b6bfb1f0025" formatted="false">Blue token in the yard</string>
+    <string name="ludo_ui_447a2b726969" formatted="false">Blue token on the right</string>
+    <string name="ludo_ui_dee223a19ecf" formatted="false">Blue token on the star</string>
+    <string name="ludo_ui_75a941e17708" formatted="false">Blue token on the top row</string>
+    <string name="ludo_ui_efef467f50b9" formatted="false">Blue token one step from home</string>
+    <string name="ludo_ui_b2044489487c" formatted="false">Blue token two steps from home</string>
+    <string name="ludo_ui_f07d436bafbd" formatted="false">Blue yard</string>
     <string name="ludo_ui_3d3d9d394f28" formatted="false">Boards</string>
     <string name="ludo_ui_a001af75ee89" formatted="false">Bolivia</string>
     <string name="ludo_ui_96744d827a0f" formatted="false">Bonaire, Sint Eustatius and Saba</string>
@@ -124,17 +133,16 @@
     <string name="ludo_ui_7935be117c36" formatted="false">CHEER</string>
     <string name="ludo_ui_28f176c17b3d" formatted="false">CLAIMED</string>
     <string name="ludo_ui_7f025ec3f529" formatted="false">CLASSIC TABLE</string>
-    <string name="ludo_ui_6536e0450199" formatted="false">COINS</string>
     <string name="ludo_ui_e4636d467ea5" formatted="false">COMMON</string>
     <string name="ludo_ui_07dee45ea568" formatted="false">Cabo Verde</string>
     <string name="ludo_ui_314ccd964ef6" formatted="false">Cambodia</string>
     <string name="ludo_ui_73a7ddd505f2" formatted="false">Cameroon</string>
     <string name="ludo_ui_cd6a7b876852" formatted="false">Canada</string>
     <string name="ludo_ui_77dfd2135f4d" formatted="false">Cancel</string>
+    <string name="ludo_ui_772a4bcb6564" formatted="false">Capture</string>
     <string name="ludo_ui_e8e15d94efc7" formatted="false">Capture 10 tokens</string>
     <string name="ludo_ui_f9281bf09229" formatted="false">Capture 3 opposing tokens</string>
     <string name="ludo_ui_909907a57141" formatted="false">Capture! You get a free turn.</string>
-    <string name="ludo_ui_8ce34e15658c" formatted="false">Captured! Red returns to the yard and you earn a bonus turn.</string>
     <string name="ludo_ui_e38ede065e67" formatted="false">Carnival</string>
     <string name="ludo_ui_09a560fe5f18" formatted="false">Carnival Board</string>
     <string name="ludo_ui_09c0c3df4b66" formatted="false">Carnival Crown</string>
@@ -162,8 +170,9 @@
     <string name="ludo_ui_6ae9a17853b9" formatted="false">Chest Locked</string>
     <string name="ludo_ui_349507e41dd8" formatted="false">Chile</string>
     <string name="ludo_ui_d2eaf2aa1512" formatted="false">China</string>
-    <string name="ludo_ui_77de189161e5" formatted="false">Choose Goti</string>
+    <string name="ludo_ui_f7a46847bb06" formatted="false">Choose a token</string>
     <string name="ludo_ui_bc850fa299e9" formatted="false">Choose the approved board design before starting.</string>
+    <string name="ludo_ui_60d1b0f7f4a8" formatted="false">Choose the blue token that can land safely on the blue star.</string>
     <string name="ludo_ui_c6dfa97a611d" formatted="false">Christmas Island</string>
     <string name="ludo_ui_03d9c10fee4d" formatted="false">Claim Daily</string>
     <string name="ludo_ui_83c87884b09b" formatted="false">Claimed</string>
@@ -184,6 +193,7 @@
     <string name="ludo_ui_73834db36d39" formatted="false">Coin Ship</string>
     <string name="ludo_ui_c832f75cc878" formatted="false">Coin Stack</string>
     <string name="ludo_ui_bc407a9def6b" formatted="false">Coin balance</string>
+    <string name="ludo_ui_2bef474e8add" formatted="false">Coins</string>
     <string name="ludo_ui_04aac4c04182" formatted="false">Collect</string>
     <string name="ludo_ui_2f7373996064" formatted="false">Colombia</string>
     <string name="ludo_ui_5d26256d604b" formatted="false">Comeback time!</string>
@@ -229,6 +239,7 @@
     <string name="ludo_ui_26f077508f91" formatted="false">Daily Coins Claimed</string>
     <string name="ludo_ui_17b902de1662" formatted="false">Daily Coins Ready</string>
     <string name="ludo_ui_fdc0ce7968aa" formatted="false">Daily coins and custom rolls</string>
+    <string name="ludo_ui_ef7edaf8f9a4" formatted="false">Daily coins and victory chests</string>
     <string name="ludo_ui_14c264de296f" formatted="false">Daily coins claimed!</string>
     <string name="ludo_ui_73ef463ec7ee" formatted="false">Daily missions</string>
     <string name="ludo_ui_5dbbfd8d7380" formatted="false">Day 7 chest opened!</string>
@@ -266,6 +277,7 @@
     <string name="ludo_ui_2b0b33a9533a" formatted="false">Emerald Smile</string>
     <string name="ludo_ui_5090a9e78c89" formatted="false">Emoji</string>
     <string name="ludo_ui_68e6a910db6d" formatted="false">Emoji only account</string>
+    <string name="ludo_ui_2b9eceb7a86a" formatted="false">Enter</string>
     <string name="ludo_ui_6ab05be1c205" formatted="false">Enter a message first.</string>
     <string name="ludo_ui_7bb1675d4093" formatted="false">Enter a private room code.</string>
     <string name="ludo_ui_975388395a7a" formatted="false">Enter the full six-character code.</string>
@@ -289,6 +301,7 @@
     <string name="ludo_ui_672b22cc516e" formatted="false">Final</string>
     <string name="ludo_ui_6cf4b5b94b33" formatted="false">Find my token</string>
     <string name="ludo_ui_1011eeb27ed5" formatted="false">Find my token on the board</string>
+    <string name="ludo_ui_b74bdee9c34f" formatted="false">Finish</string>
     <string name="ludo_ui_d52c65afcc2a" formatted="false">Finish each token with an exact roll.</string>
     <string name="ludo_ui_ad7756220fdb" formatted="false">Finish the current match before restoring another purchasing account.</string>
     <string name="ludo_ui_5e2be5b6616c" formatted="false">Finish your current game and open the invite again.</string>
@@ -320,6 +333,7 @@
     <string name="ludo_ui_d5f998a403b7" formatted="false">Gem Chest</string>
     <string name="ludo_ui_9113c6c0c1f9" formatted="false">Georgia</string>
     <string name="ludo_ui_17d53e0e6a68" formatted="false">Germany</string>
+    <string name="ludo_ui_adde761983f4" formatted="false">Get to safety. Which blue token can land on the star?</string>
     <string name="ludo_ui_317dbac90743" formatted="false">Ghana</string>
     <string name="ludo_ui_475259821f42" formatted="false">Giant slayer</string>
     <string name="ludo_ui_e51335897c0e" formatted="false">Gibraltar</string>
@@ -358,7 +372,7 @@
     <string name="ludo_ui_90ccd6497400" formatted="false">History</string>
     <string name="ludo_ui_0f3f60b7c574" formatted="false">Holy See</string>
     <string name="ludo_ui_70f8bb9a8a53" formatted="false">Home</string>
-    <string name="ludo_ui_d8a871b4992e" formatted="false">Home! Finish every token to win a classic match.</string>
+    <string name="ludo_ui_4543a03c3636" formatted="false">Home! Finish all four tokens to win a classic match.</string>
     <string name="ludo_ui_5aa588714ab4" formatted="false">Honduras</string>
     <string name="ludo_ui_2f488ffc82cc" formatted="false">Hong Kong</string>
     <string name="ludo_ui_4ec00394908f" formatted="false">How to play</string>
@@ -367,9 +381,11 @@
     <string name="ludo_ui_4dabfb26fa78" formatted="false">I agree to the table voice rules and Terms of Use</string>
     <string name="ludo_ui_bcdc18a50d5a" formatted="false">I am 13+</string>
     <string name="ludo_ui_b325dab367bc" formatted="false">I need a six!</string>
+    <string name="ludo_ui_881b9a8a7c99" formatted="false">I won a Ludo Cheer match!</string>
     <string name="ludo_ui_ae1d91a2a7b3" formatted="false">Ibsam</string>
     <string name="ludo_ui_72d75745e517" formatted="false">Ice Champion</string>
     <string name="ludo_ui_b3c92eecf0aa" formatted="false">Iceland</string>
+    <string name="ludo_ui_e9c00055f301" formatted="false">In the home lane, you need an exact roll to finish.</string>
     <string name="ludo_ui_3e2c5704094d" formatted="false">Included</string>
     <string name="ludo_ui_bbd88bff92de" formatted="false">Incoming request</string>
     <string name="ludo_ui_967ce367d89d" formatted="false">India</string>
@@ -409,7 +425,6 @@
     <string name="ludo_ui_c78791a3f0e1" formatted="false">Kyrgyzstan</string>
     <string name="ludo_ui_73a393390615" formatted="false">LAVA CITADEL</string>
     <string name="ludo_ui_5ae481644a06" formatted="false">LIVE PREVIEW</string>
-    <string name="ludo_ui_7ee89b418040" formatted="false">Ladders</string>
     <string name="ludo_ui_aeec316868da" formatted="false">Land at a ladder’s foot to climb; a snake’s head sends you down.</string>
     <string name="ludo_ui_79194ba16f36" formatted="false">Land on the bottom to jump ahead.</string>
     <string name="ludo_ui_7998be8d446d" formatted="false">Laos</string>
@@ -436,6 +451,7 @@
     <string name="ludo_ui_c18920c370b7" formatted="false">Loading video</string>
     <string name="ludo_ui_762379d64d72" formatted="false">LobbyBanner</string>
     <string name="ludo_ui_23f2ec0a7133" formatted="false">Local game</string>
+    <string name="ludo_ui_a798882f1c31" formatted="false">Locked</string>
     <string name="ludo_ui_3e7dc459e718" formatted="false">Locked Board</string>
     <string name="ludo_ui_cff01302121c" formatted="false">Lucky Dice</string>
     <string name="ludo_ui_cfb6dd4663ed" formatted="false">Lucky me!</string>
@@ -445,7 +461,7 @@
     <string name="ludo_ui_21796852cf71" formatted="false">Ludo Player</string>
     <string name="ludo_ui_b50d45ff9748" formatted="false">Ludo rules</string>
     <string name="ludo_ui_5076721c4060" formatted="false">Luxembourg</string>
-    <string name="ludo_ui_424d6d3ea59e" formatted="false">MATCH REWARDS</string>
+    <string name="ludo_ui_941c358a6562" formatted="false">MATCH OVER</string>
     <string name="ludo_ui_918c53a2d612" formatted="false">Macao</string>
     <string name="ludo_ui_f92bcb6a06d2" formatted="false">Madagascar</string>
     <string name="ludo_ui_0ce65b26dcd3" formatted="false">Malawi</string>
@@ -469,6 +485,7 @@
     <string name="ludo_ui_41937b20fbe8" formatted="false">Mexico</string>
     <string name="ludo_ui_5a7d7bc91620" formatted="false">Micronesia</string>
     <string name="ludo_ui_66ec628cb55d" formatted="false">Microphone muted</string>
+    <string name="ludo_ui_a840f880b6d0" formatted="false">Mission progress</string>
     <string name="ludo_ui_7d361c1b8e77" formatted="false">Mission stars and badges are saved on this device.</string>
     <string name="ludo_ui_323ea30c1dcc" formatted="false">Missions</string>
     <string name="ludo_ui_9791bc4d7273" formatted="false">Moldova</string>
@@ -477,13 +494,13 @@
     <string name="ludo_ui_479fb34bdbf4" formatted="false">Montenegro</string>
     <string name="ludo_ui_35f005157cfd" formatted="false">Montserrat</string>
     <string name="ludo_ui_32e087f099be" formatted="false">Morocco</string>
-    <string name="ludo_ui_3520cf6de570" formatted="false">Move Goti</string>
-    <string name="ludo_ui_71fb0c9b4bb7" formatted="false">Move Token</string>
     <string name="ludo_ui_7748a492c37f" formatted="false">Move a highlighted piece first.</string>
+    <string name="ludo_ui_c0e8c2bdbbd2" formatted="false">Move token</string>
     <string name="ludo_ui_a40a9be00a9a" formatted="false">Mozambique</string>
     <string name="ludo_ui_43b19811192e" formatted="false">Music off</string>
     <string name="ludo_ui_7f19ae34bd22" formatted="false">Music on</string>
     <string name="ludo_ui_f83cc9942f62" formatted="false">Mute microphone</string>
+    <string name="ludo_ui_155a1fae518d" formatted="false">Mute music</string>
     <string name="ludo_ui_928b7c48a60a" formatted="false">Myanmar</string>
     <string name="ludo_ui_64b683f2d569" formatted="false">NEON CIRCUIT</string>
     <string name="ludo_ui_bfe79debcedd" formatted="false">Namibia</string>
@@ -555,7 +572,6 @@
     <string name="ludo_ui_a1bc5e5a8263" formatted="false">Play This Board</string>
     <string name="ludo_ui_cab917ed457d" formatted="false">Play a two-player Classic match?</string>
     <string name="ludo_ui_506d30c8d498" formatted="false">Play as guest</string>
-    <string name="ludo_ui_1c003b19b650" formatted="false">Play as guest or sign up</string>
     <string name="ludo_ui_14109fb22c67" formatted="false">Play now</string>
     <string name="ludo_ui_6457101757c9" formatted="false">Play online to meet recent opponents</string>
     <string name="ludo_ui_e53407cfe1a5" formatted="false">Player</string>
@@ -566,7 +582,6 @@
     <string name="ludo_ui_61ff4e3e4855" formatted="false">Practice draw</string>
     <string name="ludo_ui_1c14905906a3" formatted="false">Practice match</string>
     <string name="ludo_ui_7d8ce1432689" formatted="false">Practice match · no coins or rating changes</string>
-    <string name="ludo_ui_5710640cf206" formatted="false">Practice rolls • No stakes</string>
     <string name="ludo_ui_6c2f2888c561" formatted="false">Premium</string>
     <string name="ludo_ui_a66e99deec4a" formatted="false">Premium friend gift</string>
     <string name="ludo_ui_16d765a4c83a" formatted="false">Premium gift purchases are currently unavailable.</string>
@@ -587,12 +602,13 @@
     <string name="ludo_ui_24249b670125" formatted="false">Quick online turns last 15 seconds; the board and winning rules are the same.</string>
     <string name="ludo_ui_6f675f9eb4f7" formatted="false">Quit Match?</string>
     <string name="ludo_ui_647bf4ae5c62" formatted="false">RARE</string>
-    <string name="ludo_ui_1042d6afbaa2" formatted="false">RATING</string>
     <string name="ludo_ui_a89e6448fed9" formatted="false">ROYAL COURT</string>
     <string name="ludo_ui_9306fa43de14" formatted="false">Race you home!</string>
     <string name="ludo_ui_0e852d14f342" formatted="false">Ranked leagues</string>
     <string name="ludo_ui_7e7e302f85da" formatted="false">Rare chest animation</string>
     <string name="ludo_ui_6c21f53a0e2e" formatted="false">Rate App</string>
+    <string name="ludo_ui_6437b7bf6558" formatted="false">Rating</string>
+    <string name="ludo_ui_f9581c56165a" formatted="false">Ready to roll?</string>
     <string name="ludo_ui_76eec760c9b6" formatted="false">Recent</string>
     <string name="ludo_ui_5252c4778494" formatted="false">Recent Opponents</string>
     <string name="ludo_ui_1a337d149fad" formatted="false">Recent local events for troubleshooting</string>
@@ -600,12 +616,15 @@
     <string name="ludo_ui_9d80f91f7fd0" formatted="false">Reconnecting</string>
     <string name="ludo_ui_eb0494062684" formatted="false">Red + Yellow</string>
     <string name="ludo_ui_5af7e4c32235" formatted="false">Red Racer</string>
+    <string name="ludo_ui_a8281b5b2b4e" formatted="false">Red token</string>
+    <string name="ludo_ui_7a61f6b0da29" formatted="false">Red yard</string>
     <string name="ludo_ui_25a5aef56243" formatted="false">Reduce motion</string>
     <string name="ludo_ui_9835b11f4a9c" formatted="false">Refresh Clubs</string>
     <string name="ludo_ui_032d71749fd9" formatted="false">Rematch</string>
     <string name="ludo_ui_e963907dac5c" formatted="false">Remove</string>
     <string name="ludo_ui_cea56068de17" formatted="false">Remove Friend</string>
     <string name="ludo_ui_efc90c2d6a1a" formatted="false">Remove Selected</string>
+    <string name="ludo_ui_c0f85d667973" formatted="false">Replay</string>
     <string name="ludo_ui_0e601807787a" formatted="false">Report an ad</string>
     <string name="ludo_ui_92a0d7d4d561" formatted="false">Request failed.</string>
     <string name="ludo_ui_9e4f4002089e" formatted="false">Request waiting for you</string>
@@ -619,6 +638,7 @@
     <string name="ludo_ui_7cd45b9c3aba" formatted="false">Robot</string>
     <string name="ludo_ui_186cd7400991" formatted="false">Rocket</string>
     <string name="ludo_ui_03d4b0566642" formatted="false">Roll</string>
+    <string name="ludo_ui_b6a077690f45" formatted="false">Roll a six to bring a blue token out of the yard.</string>
     <string name="ludo_ui_c58ca911794f" formatted="false">Roll again!</string>
     <string name="ludo_ui_140f9785d041" formatted="false">Roll before moving a piece.</string>
     <string name="ludo_ui_0f4dfa4d3ac7" formatted="false">Roll once</string>
@@ -640,6 +660,7 @@
     <string name="ludo_ui_f2e1c7fad591" formatted="false">SHOP</string>
     <string name="ludo_ui_923c86f65dbe" formatted="false">STAR OBSERVATORY</string>
     <string name="ludo_ui_9f1d7a855245" formatted="false">Safe at last!</string>
+    <string name="ludo_ui_db6e7e410412" formatted="false">Safety</string>
     <string name="ludo_ui_ebdfc8c77200" formatted="false">Saint Barthelemy</string>
     <string name="ludo_ui_5e397fcfba2a" formatted="false">Saint Helena, Ascension and Tristan da Cunha</string>
     <string name="ludo_ui_3ad2dd829664" formatted="false">Saint Kitts and Nevis</string>
@@ -654,7 +675,6 @@
     <string name="ludo_ui_6ddcb9e4747f" formatted="false">Sao Tome and Principe</string>
     <string name="ludo_ui_6f49c31192f5" formatted="false">Saudi Arabia</string>
     <string name="ludo_ui_efc007a393f6" formatted="false">Save</string>
-    <string name="ludo_ui_ef42723dcd47" formatted="false">Save your country, avatar, and age, or jump straight into a match.</string>
     <string name="ludo_ui_f4f1d78de313" formatted="false">Season Cup</string>
     <string name="ludo_ui_61c8443efd1d" formatted="false">Select Opponents</string>
     <string name="ludo_ui_101ac5e932c0" formatted="false">Select a friend first.</string>
@@ -664,6 +684,7 @@
     <string name="ludo_ui_c70a890d1411" formatted="false">Send message</string>
     <string name="ludo_ui_d8973b8edfe5" formatted="false">Senegal</string>
     <string name="ludo_ui_6d31bf00d7ed" formatted="false">Serbia</string>
+    <string name="ludo_ui_c7f73bb54d92" formatted="false">Settings</string>
     <string name="ludo_ui_29cd612b0c9d" formatted="false">Sexual content</string>
     <string name="ludo_ui_3d2d7b1c3400" formatted="false">Seychelles</string>
     <string name="ludo_ui_09ca55ca52d2" formatted="false">Share</string>
@@ -683,6 +704,7 @@
     <string name="ludo_ui_ad7c3cc73f9c" formatted="false">Sint Maarten</string>
     <string name="ludo_ui_da1154f70815" formatted="false">Six streak!</string>
     <string name="ludo_ui_3e03229d39e4" formatted="false">Skins</string>
+    <string name="ludo_ui_751bd80480cf" formatted="false">Skip practice</string>
     <string name="ludo_ui_b6c149c3e004" formatted="false">Slovakia</string>
     <string name="ludo_ui_d1aa0503612a" formatted="false">Slovenia</string>
     <string name="ludo_ui_854ec0cee32c" formatted="false">Snake surprise!</string>
@@ -709,6 +731,7 @@
     <string name="ludo_ui_2b7f23c8cf81" formatted="false">Start instantly against computer players.</string>
     <string name="ludo_ui_090fbc8b1dfa" formatted="false">Start with Bots</string>
     <string name="ludo_ui_ae768f766f75" formatted="false">Stay</string>
+    <string name="ludo_ui_175726c76fe2" formatted="false">Steps to home</string>
     <string name="ludo_ui_0844d6deb0d0" formatted="false">Stop waiting and play immediately with local players</string>
     <string name="ludo_ui_52db564b0ad8" formatted="false">Styles</string>
     <string name="ludo_ui_1193ba31f109" formatted="false">Sudan</string>
@@ -728,7 +751,6 @@
     <string name="ludo_ui_279c771ae60c" formatted="false">Tajikistan</string>
     <string name="ludo_ui_f4b9b7b937be" formatted="false">Talk with players who join table voice</string>
     <string name="ludo_ui_7e380be8dc28" formatted="false">Tanzania</string>
-    <string name="ludo_ui_987908d67846" formatted="false">Tap the die to practice leaving the yard.</string>
     <string name="ludo_ui_9a0ec1597684" formatted="false">Tap to Roll</string>
     <string name="ludo_ui_ed053ef265d4" formatted="false">Teal Spark</string>
     <string name="ludo_ui_cccc8006e972" formatted="false">Team player</string>
@@ -750,6 +772,8 @@
     <string name="ludo_ui_4441f77bf7c2" formatted="false">This invite needs the store version of Ludo Cheer.</string>
     <string name="ludo_ui_2d6191305b76" formatted="false">This rematch is no longer available.</string>
     <string name="ludo_ui_b5515f4a1172" formatted="false">This room is not available to watch.</string>
+    <string name="ludo_ui_2e9807f6ce2b" formatted="false">Tied</string>
+    <string name="ludo_ui_973bd523b425" formatted="false">Tied on tokens · won by 1 step</string>
     <string name="ludo_ui_dd697aa8cce5" formatted="false">Tiger</string>
     <string name="ludo_ui_05a2cbc7981d" formatted="false">Time is up. You won!</string>
     <string name="ludo_ui_2d79f6dbae28" formatted="false">Timor-Leste</string>
@@ -762,13 +786,16 @@
     <string name="ludo_ui_4d206a8103d3" formatted="false">Trinidad and Tobago</string>
     <string name="ludo_ui_cfee1d9fb44d" formatted="false">Trophy cart and dancing dice</string>
     <string name="ludo_ui_cef2fe093b68" formatted="false">Try Again</string>
+    <string name="ludo_ui_712d0a1324bf" formatted="false">Try a practice turn, then play your first match.</string>
     <string name="ludo_ui_042c862e4467" formatted="false">Try again</string>
     <string name="ludo_ui_c135dc68c756" formatted="false">Try finishing</string>
+    <string name="ludo_ui_ba0486ff4d26" formatted="false">Try safety</string>
     <string name="ludo_ui_f5eeb94b4168" formatted="false">Try the board in motion before equipping it.</string>
     <string name="ludo_ui_edf404d0db32" formatted="false">Tunisia</string>
     <string name="ludo_ui_c8c5d5d936ef" formatted="false">Turkiye</string>
     <string name="ludo_ui_1f8dc1a6076e" formatted="false">Turkmenistan</string>
     <string name="ludo_ui_611bc125b7ad" formatted="false">Turks and Caicos Islands</string>
+    <string name="ludo_ui_642a43c57080" formatted="false">Turn on music</string>
     <string name="ludo_ui_9a2248f7c4de" formatted="false">Tuvalu</string>
     <string name="ludo_ui_ecca88090fa6" formatted="false">Two goti share a ruby heart</string>
     <string name="ludo_ui_ab7cd7333778" formatted="false">Type message</string>
@@ -796,7 +823,6 @@
     <string name="ludo_ui_3b62b4e7ef0b" formatted="false">VICTORY!</string>
     <string name="ludo_ui_d16ad2dcc6af" formatted="false">Vanuatu</string>
     <string name="ludo_ui_9d4ac43d5e24" formatted="false">Venezuela</string>
-    <string name="ludo_ui_f60180e1681f" formatted="false">Verified payouts and unlocks</string>
     <string name="ludo_ui_e71f1539a41b" formatted="false">Victory</string>
     <string name="ludo_ui_cc8374cfe9ab" formatted="false">Victory Parade</string>
     <string name="ludo_ui_2f4699b3561a" formatted="false">Victory Spark</string>
@@ -809,32 +835,38 @@
     <string name="ludo_ui_cc1889618588" formatted="false">Voice is unavailable.</string>
     <string name="ludo_ui_30b686daceae" formatted="false">Voice on</string>
     <string name="ludo_ui_cedeb8359e62" formatted="false">Vs bots</string>
-    <string name="ludo_ui_ffc6933e9929" formatted="false">Wait Turn</string>
     <string name="ludo_ui_8cddf031638e" formatted="false">Wait for your turn.</string>
     <string name="ludo_ui_33d30632848d" formatted="false">Waiting</string>
     <string name="ludo_ui_acd5dad06944" formatted="false">Waiting for everyone to choose Rematch.</string>
     <string name="ludo_ui_94dfbc349ccb" formatted="false">Waiting for match</string>
     <string name="ludo_ui_c26c33fa1c5a" formatted="false">Waiting for players</string>
+    <string name="ludo_ui_e9a3d720e3a1" formatted="false">Waiting for turn</string>
     <string name="ludo_ui_223b7a59451b" formatted="false">Waiting for your friend to accept.</string>
     <string name="ludo_ui_a187509aa2af" formatted="false">Wallis and Futuna</string>
     <string name="ludo_ui_678826b14b59" formatted="false">Watch Code</string>
     <string name="ludo_ui_c7b5a7b0cbaf" formatted="false">Watch reward video</string>
     <string name="ludo_ui_3538651781ba" formatted="false">Watching live</string>
+    <string name="ludo_ui_d80df5a7351e" formatted="false">We tied in Quick Ludo!</string>
     <string name="ludo_ui_e52e5e6cd50e" formatted="false">Welcome!</string>
     <string name="ludo_ui_58361b407af3" formatted="false">Well played!</string>
     <string name="ludo_ui_fab1a5239120" formatted="false">Western Sahara</string>
     <string name="ludo_ui_984d2720f42d" formatted="false">What a roll!</string>
+    <string name="ludo_ui_b267c16800dc" formatted="false">Which blue token can capture Red in three steps?</string>
+    <string name="ludo_ui_e55d27ea764b" formatted="false">Which blue token is exactly two steps from the flag?</string>
     <string name="ludo_ui_289db96deff7" formatted="false">Win 2 matches</string>
     <string name="ludo_ui_68c8484e24b4" formatted="false">Win Quick Ludo</string>
     <string name="ludo_ui_02320460023a" formatted="false">Win a match</string>
     <string name="ludo_ui_371ab0696168" formatted="false">Win a season cup</string>
     <string name="ludo_ui_4e3adcfe37c3" formatted="false">Winner</string>
     <string name="ludo_ui_b6c015d12e1b" formatted="false">Wins</string>
+    <string name="ludo_ui_f6ee2f8d6c9a" formatted="false">Won by 1 token home</string>
     <string name="ludo_ui_ac33d641f4c9" formatted="false">Yemen</string>
     <string name="ludo_ui_905cb326c779" formatted="false">You</string>
     <string name="ludo_ui_c332ea8353dc" formatted="false">You got this!</string>
+    <string name="ludo_ui_e7571a9c218d" formatted="false">You lead</string>
     <string name="ludo_ui_df8b589c00ef" formatted="false">You reached 100 and won.</string>
     <string name="ludo_ui_92500d4a0f2d" formatted="false">You will no longer hear or connect to this player in table voice.</string>
+    <string name="ludo_ui_3241663e5b65" formatted="false">You won the match!</string>
     <string name="ludo_ui_d113c983a8d8" formatted="false">You won the match.</string>
     <string name="ludo_ui_9ffdae19741a" formatted="false">Your avatar reacts to sixes, captures, climbs and victories.</string>
     <string name="ludo_ui_7df634b6ad84" formatted="false">Your completed matches will appear here.</string>
@@ -842,6 +874,7 @@
     <string name="ludo_ui_7f4be31ac385" formatted="false">Your first Ludo match</string>
     <string name="ludo_ui_77f0436d3e8e" formatted="false">Your first Snakes match</string>
     <string name="ludo_ui_f22b59b21027" formatted="false">Your table</string>
+    <string name="ludo_ui_80b3016c3b1a" formatted="false">Your team</string>
     <string name="ludo_ui_2f2578470973" formatted="false">Your team won!</string>
     <string name="ludo_ui_82dfe45b4d10" formatted="false">Your token moves automatically.</string>
     <string name="ludo_ui_8a4e60471b34" formatted="false">Your turn</string>
@@ -863,7 +896,9 @@
     <string name="ludo_ui_32b211f8e6ab" formatted="false">waves &amp; compass roses</string>
     <string name="ludo_ui_4c52d61bb3b2" formatted="false">🎲 SIX!</string>
     <string-array name="ludo_ui_string_keys" translatable="false">
-        <item>ludo_ui_35589afe1eb3</item>
+        <item>ludo_ui_49b1e6bfc7e8</item>
+        <item>ludo_ui_abdd7eb0dc9d</item>
+        <item>ludo_ui_1752de6ba52a</item>
         <item>ludo_ui_00c011af5d7e</item>
         <item>ludo_ui_20950ea29498</item>
         <item>ludo_ui_1df12c7cbe7f</item>
@@ -939,6 +974,7 @@
         <item>ludo_ui_639892c312cb</item>
         <item>ludo_ui_f6be1be64443</item>
         <item>ludo_ui_237724107d5a</item>
+        <item>ludo_ui_4e60f82060bc</item>
         <item>ludo_ui_1f797564f784</item>
         <item>ludo_ui_3ae11c725c30</item>
         <item>ludo_ui_fa6c3752cd00</item>
@@ -953,7 +989,13 @@
         <item>ludo_ui_82dd2cdf36f9</item>
         <item>ludo_ui_99613c74ce01</item>
         <item>ludo_ui_a12279b18c9c</item>
-        <item>ludo_ui_d2004f363ba8</item>
+        <item>ludo_ui_9b6bfb1f0025</item>
+        <item>ludo_ui_447a2b726969</item>
+        <item>ludo_ui_dee223a19ecf</item>
+        <item>ludo_ui_75a941e17708</item>
+        <item>ludo_ui_efef467f50b9</item>
+        <item>ludo_ui_b2044489487c</item>
+        <item>ludo_ui_f07d436bafbd</item>
         <item>ludo_ui_3d3d9d394f28</item>
         <item>ludo_ui_a001af75ee89</item>
         <item>ludo_ui_96744d827a0f</item>
@@ -986,17 +1028,16 @@
         <item>ludo_ui_7935be117c36</item>
         <item>ludo_ui_28f176c17b3d</item>
         <item>ludo_ui_7f025ec3f529</item>
-        <item>ludo_ui_6536e0450199</item>
         <item>ludo_ui_e4636d467ea5</item>
         <item>ludo_ui_07dee45ea568</item>
         <item>ludo_ui_314ccd964ef6</item>
         <item>ludo_ui_73a7ddd505f2</item>
         <item>ludo_ui_cd6a7b876852</item>
         <item>ludo_ui_77dfd2135f4d</item>
+        <item>ludo_ui_772a4bcb6564</item>
         <item>ludo_ui_e8e15d94efc7</item>
         <item>ludo_ui_f9281bf09229</item>
         <item>ludo_ui_909907a57141</item>
-        <item>ludo_ui_8ce34e15658c</item>
         <item>ludo_ui_e38ede065e67</item>
         <item>ludo_ui_09a560fe5f18</item>
         <item>ludo_ui_09c0c3df4b66</item>
@@ -1024,8 +1065,9 @@
         <item>ludo_ui_6ae9a17853b9</item>
         <item>ludo_ui_349507e41dd8</item>
         <item>ludo_ui_d2eaf2aa1512</item>
-        <item>ludo_ui_77de189161e5</item>
+        <item>ludo_ui_f7a46847bb06</item>
         <item>ludo_ui_bc850fa299e9</item>
+        <item>ludo_ui_60d1b0f7f4a8</item>
         <item>ludo_ui_c6dfa97a611d</item>
         <item>ludo_ui_03d9c10fee4d</item>
         <item>ludo_ui_83c87884b09b</item>
@@ -1046,6 +1088,7 @@
         <item>ludo_ui_73834db36d39</item>
         <item>ludo_ui_c832f75cc878</item>
         <item>ludo_ui_bc407a9def6b</item>
+        <item>ludo_ui_2bef474e8add</item>
         <item>ludo_ui_04aac4c04182</item>
         <item>ludo_ui_2f7373996064</item>
         <item>ludo_ui_5d26256d604b</item>
@@ -1091,6 +1134,7 @@
         <item>ludo_ui_26f077508f91</item>
         <item>ludo_ui_17b902de1662</item>
         <item>ludo_ui_fdc0ce7968aa</item>
+        <item>ludo_ui_ef7edaf8f9a4</item>
         <item>ludo_ui_14c264de296f</item>
         <item>ludo_ui_73ef463ec7ee</item>
         <item>ludo_ui_5dbbfd8d7380</item>
@@ -1128,6 +1172,7 @@
         <item>ludo_ui_2b0b33a9533a</item>
         <item>ludo_ui_5090a9e78c89</item>
         <item>ludo_ui_68e6a910db6d</item>
+        <item>ludo_ui_2b9eceb7a86a</item>
         <item>ludo_ui_6ab05be1c205</item>
         <item>ludo_ui_7bb1675d4093</item>
         <item>ludo_ui_975388395a7a</item>
@@ -1151,6 +1196,7 @@
         <item>ludo_ui_672b22cc516e</item>
         <item>ludo_ui_6cf4b5b94b33</item>
         <item>ludo_ui_1011eeb27ed5</item>
+        <item>ludo_ui_b74bdee9c34f</item>
         <item>ludo_ui_d52c65afcc2a</item>
         <item>ludo_ui_ad7756220fdb</item>
         <item>ludo_ui_5e2be5b6616c</item>
@@ -1182,6 +1228,7 @@
         <item>ludo_ui_d5f998a403b7</item>
         <item>ludo_ui_9113c6c0c1f9</item>
         <item>ludo_ui_17d53e0e6a68</item>
+        <item>ludo_ui_adde761983f4</item>
         <item>ludo_ui_317dbac90743</item>
         <item>ludo_ui_475259821f42</item>
         <item>ludo_ui_e51335897c0e</item>
@@ -1220,7 +1267,7 @@
         <item>ludo_ui_90ccd6497400</item>
         <item>ludo_ui_0f3f60b7c574</item>
         <item>ludo_ui_70f8bb9a8a53</item>
-        <item>ludo_ui_d8a871b4992e</item>
+        <item>ludo_ui_4543a03c3636</item>
         <item>ludo_ui_5aa588714ab4</item>
         <item>ludo_ui_2f488ffc82cc</item>
         <item>ludo_ui_4ec00394908f</item>
@@ -1229,9 +1276,11 @@
         <item>ludo_ui_4dabfb26fa78</item>
         <item>ludo_ui_bcdc18a50d5a</item>
         <item>ludo_ui_b325dab367bc</item>
+        <item>ludo_ui_881b9a8a7c99</item>
         <item>ludo_ui_ae1d91a2a7b3</item>
         <item>ludo_ui_72d75745e517</item>
         <item>ludo_ui_b3c92eecf0aa</item>
+        <item>ludo_ui_e9c00055f301</item>
         <item>ludo_ui_3e2c5704094d</item>
         <item>ludo_ui_bbd88bff92de</item>
         <item>ludo_ui_967ce367d89d</item>
@@ -1271,7 +1320,6 @@
         <item>ludo_ui_c78791a3f0e1</item>
         <item>ludo_ui_73a393390615</item>
         <item>ludo_ui_5ae481644a06</item>
-        <item>ludo_ui_7ee89b418040</item>
         <item>ludo_ui_aeec316868da</item>
         <item>ludo_ui_79194ba16f36</item>
         <item>ludo_ui_7998be8d446d</item>
@@ -1298,6 +1346,7 @@
         <item>ludo_ui_c18920c370b7</item>
         <item>ludo_ui_762379d64d72</item>
         <item>ludo_ui_23f2ec0a7133</item>
+        <item>ludo_ui_a798882f1c31</item>
         <item>ludo_ui_3e7dc459e718</item>
         <item>ludo_ui_cff01302121c</item>
         <item>ludo_ui_cfb6dd4663ed</item>
@@ -1307,7 +1356,7 @@
         <item>ludo_ui_21796852cf71</item>
         <item>ludo_ui_b50d45ff9748</item>
         <item>ludo_ui_5076721c4060</item>
-        <item>ludo_ui_424d6d3ea59e</item>
+        <item>ludo_ui_941c358a6562</item>
         <item>ludo_ui_918c53a2d612</item>
         <item>ludo_ui_f92bcb6a06d2</item>
         <item>ludo_ui_0ce65b26dcd3</item>
@@ -1331,6 +1380,7 @@
         <item>ludo_ui_41937b20fbe8</item>
         <item>ludo_ui_5a7d7bc91620</item>
         <item>ludo_ui_66ec628cb55d</item>
+        <item>ludo_ui_a840f880b6d0</item>
         <item>ludo_ui_7d361c1b8e77</item>
         <item>ludo_ui_323ea30c1dcc</item>
         <item>ludo_ui_9791bc4d7273</item>
@@ -1339,13 +1389,13 @@
         <item>ludo_ui_479fb34bdbf4</item>
         <item>ludo_ui_35f005157cfd</item>
         <item>ludo_ui_32e087f099be</item>
-        <item>ludo_ui_3520cf6de570</item>
-        <item>ludo_ui_71fb0c9b4bb7</item>
         <item>ludo_ui_7748a492c37f</item>
+        <item>ludo_ui_c0e8c2bdbbd2</item>
         <item>ludo_ui_a40a9be00a9a</item>
         <item>ludo_ui_43b19811192e</item>
         <item>ludo_ui_7f19ae34bd22</item>
         <item>ludo_ui_f83cc9942f62</item>
+        <item>ludo_ui_155a1fae518d</item>
         <item>ludo_ui_928b7c48a60a</item>
         <item>ludo_ui_64b683f2d569</item>
         <item>ludo_ui_bfe79debcedd</item>
@@ -1417,7 +1467,6 @@
         <item>ludo_ui_a1bc5e5a8263</item>
         <item>ludo_ui_cab917ed457d</item>
         <item>ludo_ui_506d30c8d498</item>
-        <item>ludo_ui_1c003b19b650</item>
         <item>ludo_ui_14109fb22c67</item>
         <item>ludo_ui_6457101757c9</item>
         <item>ludo_ui_e53407cfe1a5</item>
@@ -1428,7 +1477,6 @@
         <item>ludo_ui_61ff4e3e4855</item>
         <item>ludo_ui_1c14905906a3</item>
         <item>ludo_ui_7d8ce1432689</item>
-        <item>ludo_ui_5710640cf206</item>
         <item>ludo_ui_6c2f2888c561</item>
         <item>ludo_ui_a66e99deec4a</item>
         <item>ludo_ui_16d765a4c83a</item>
@@ -1449,12 +1497,13 @@
         <item>ludo_ui_24249b670125</item>
         <item>ludo_ui_6f675f9eb4f7</item>
         <item>ludo_ui_647bf4ae5c62</item>
-        <item>ludo_ui_1042d6afbaa2</item>
         <item>ludo_ui_a89e6448fed9</item>
         <item>ludo_ui_9306fa43de14</item>
         <item>ludo_ui_0e852d14f342</item>
         <item>ludo_ui_7e7e302f85da</item>
         <item>ludo_ui_6c21f53a0e2e</item>
+        <item>ludo_ui_6437b7bf6558</item>
+        <item>ludo_ui_f9581c56165a</item>
         <item>ludo_ui_76eec760c9b6</item>
         <item>ludo_ui_5252c4778494</item>
         <item>ludo_ui_1a337d149fad</item>
@@ -1462,12 +1511,15 @@
         <item>ludo_ui_9d80f91f7fd0</item>
         <item>ludo_ui_eb0494062684</item>
         <item>ludo_ui_5af7e4c32235</item>
+        <item>ludo_ui_a8281b5b2b4e</item>
+        <item>ludo_ui_7a61f6b0da29</item>
         <item>ludo_ui_25a5aef56243</item>
         <item>ludo_ui_9835b11f4a9c</item>
         <item>ludo_ui_032d71749fd9</item>
         <item>ludo_ui_e963907dac5c</item>
         <item>ludo_ui_cea56068de17</item>
         <item>ludo_ui_efc90c2d6a1a</item>
+        <item>ludo_ui_c0f85d667973</item>
         <item>ludo_ui_0e601807787a</item>
         <item>ludo_ui_92a0d7d4d561</item>
         <item>ludo_ui_9e4f4002089e</item>
@@ -1481,6 +1533,7 @@
         <item>ludo_ui_7cd45b9c3aba</item>
         <item>ludo_ui_186cd7400991</item>
         <item>ludo_ui_03d4b0566642</item>
+        <item>ludo_ui_b6a077690f45</item>
         <item>ludo_ui_c58ca911794f</item>
         <item>ludo_ui_140f9785d041</item>
         <item>ludo_ui_0f4dfa4d3ac7</item>
@@ -1502,6 +1555,7 @@
         <item>ludo_ui_f2e1c7fad591</item>
         <item>ludo_ui_923c86f65dbe</item>
         <item>ludo_ui_9f1d7a855245</item>
+        <item>ludo_ui_db6e7e410412</item>
         <item>ludo_ui_ebdfc8c77200</item>
         <item>ludo_ui_5e397fcfba2a</item>
         <item>ludo_ui_3ad2dd829664</item>
@@ -1516,7 +1570,6 @@
         <item>ludo_ui_6ddcb9e4747f</item>
         <item>ludo_ui_6f49c31192f5</item>
         <item>ludo_ui_efc007a393f6</item>
-        <item>ludo_ui_ef42723dcd47</item>
         <item>ludo_ui_f4f1d78de313</item>
         <item>ludo_ui_61c8443efd1d</item>
         <item>ludo_ui_101ac5e932c0</item>
@@ -1526,6 +1579,7 @@
         <item>ludo_ui_c70a890d1411</item>
         <item>ludo_ui_d8973b8edfe5</item>
         <item>ludo_ui_6d31bf00d7ed</item>
+        <item>ludo_ui_c7f73bb54d92</item>
         <item>ludo_ui_29cd612b0c9d</item>
         <item>ludo_ui_3d2d7b1c3400</item>
         <item>ludo_ui_09ca55ca52d2</item>
@@ -1545,6 +1599,7 @@
         <item>ludo_ui_ad7c3cc73f9c</item>
         <item>ludo_ui_da1154f70815</item>
         <item>ludo_ui_3e03229d39e4</item>
+        <item>ludo_ui_751bd80480cf</item>
         <item>ludo_ui_b6c149c3e004</item>
         <item>ludo_ui_d1aa0503612a</item>
         <item>ludo_ui_854ec0cee32c</item>
@@ -1571,6 +1626,7 @@
         <item>ludo_ui_2b7f23c8cf81</item>
         <item>ludo_ui_090fbc8b1dfa</item>
         <item>ludo_ui_ae768f766f75</item>
+        <item>ludo_ui_175726c76fe2</item>
         <item>ludo_ui_0844d6deb0d0</item>
         <item>ludo_ui_52db564b0ad8</item>
         <item>ludo_ui_1193ba31f109</item>
@@ -1590,7 +1646,6 @@
         <item>ludo_ui_279c771ae60c</item>
         <item>ludo_ui_f4b9b7b937be</item>
         <item>ludo_ui_7e380be8dc28</item>
-        <item>ludo_ui_987908d67846</item>
         <item>ludo_ui_9a0ec1597684</item>
         <item>ludo_ui_ed053ef265d4</item>
         <item>ludo_ui_cccc8006e972</item>
@@ -1612,6 +1667,8 @@
         <item>ludo_ui_4441f77bf7c2</item>
         <item>ludo_ui_2d6191305b76</item>
         <item>ludo_ui_b5515f4a1172</item>
+        <item>ludo_ui_2e9807f6ce2b</item>
+        <item>ludo_ui_973bd523b425</item>
         <item>ludo_ui_dd697aa8cce5</item>
         <item>ludo_ui_05a2cbc7981d</item>
         <item>ludo_ui_2d79f6dbae28</item>
@@ -1624,13 +1681,16 @@
         <item>ludo_ui_4d206a8103d3</item>
         <item>ludo_ui_cfee1d9fb44d</item>
         <item>ludo_ui_cef2fe093b68</item>
+        <item>ludo_ui_712d0a1324bf</item>
         <item>ludo_ui_042c862e4467</item>
         <item>ludo_ui_c135dc68c756</item>
+        <item>ludo_ui_ba0486ff4d26</item>
         <item>ludo_ui_f5eeb94b4168</item>
         <item>ludo_ui_edf404d0db32</item>
         <item>ludo_ui_c8c5d5d936ef</item>
         <item>ludo_ui_1f8dc1a6076e</item>
         <item>ludo_ui_611bc125b7ad</item>
+        <item>ludo_ui_642a43c57080</item>
         <item>ludo_ui_9a2248f7c4de</item>
         <item>ludo_ui_ecca88090fa6</item>
         <item>ludo_ui_ab7cd7333778</item>
@@ -1658,7 +1718,6 @@
         <item>ludo_ui_3b62b4e7ef0b</item>
         <item>ludo_ui_d16ad2dcc6af</item>
         <item>ludo_ui_9d4ac43d5e24</item>
-        <item>ludo_ui_f60180e1681f</item>
         <item>ludo_ui_e71f1539a41b</item>
         <item>ludo_ui_cc8374cfe9ab</item>
         <item>ludo_ui_2f4699b3561a</item>
@@ -1671,32 +1730,38 @@
         <item>ludo_ui_cc1889618588</item>
         <item>ludo_ui_30b686daceae</item>
         <item>ludo_ui_cedeb8359e62</item>
-        <item>ludo_ui_ffc6933e9929</item>
         <item>ludo_ui_8cddf031638e</item>
         <item>ludo_ui_33d30632848d</item>
         <item>ludo_ui_acd5dad06944</item>
         <item>ludo_ui_94dfbc349ccb</item>
         <item>ludo_ui_c26c33fa1c5a</item>
+        <item>ludo_ui_e9a3d720e3a1</item>
         <item>ludo_ui_223b7a59451b</item>
         <item>ludo_ui_a187509aa2af</item>
         <item>ludo_ui_678826b14b59</item>
         <item>ludo_ui_c7b5a7b0cbaf</item>
         <item>ludo_ui_3538651781ba</item>
+        <item>ludo_ui_d80df5a7351e</item>
         <item>ludo_ui_e52e5e6cd50e</item>
         <item>ludo_ui_58361b407af3</item>
         <item>ludo_ui_fab1a5239120</item>
         <item>ludo_ui_984d2720f42d</item>
+        <item>ludo_ui_b267c16800dc</item>
+        <item>ludo_ui_e55d27ea764b</item>
         <item>ludo_ui_289db96deff7</item>
         <item>ludo_ui_68c8484e24b4</item>
         <item>ludo_ui_02320460023a</item>
         <item>ludo_ui_371ab0696168</item>
         <item>ludo_ui_4e3adcfe37c3</item>
         <item>ludo_ui_b6c015d12e1b</item>
+        <item>ludo_ui_f6ee2f8d6c9a</item>
         <item>ludo_ui_ac33d641f4c9</item>
         <item>ludo_ui_905cb326c779</item>
         <item>ludo_ui_c332ea8353dc</item>
+        <item>ludo_ui_e7571a9c218d</item>
         <item>ludo_ui_df8b589c00ef</item>
         <item>ludo_ui_92500d4a0f2d</item>
+        <item>ludo_ui_3241663e5b65</item>
         <item>ludo_ui_d113c983a8d8</item>
         <item>ludo_ui_9ffdae19741a</item>
         <item>ludo_ui_7df634b6ad84</item>
@@ -1704,6 +1769,7 @@
         <item>ludo_ui_7f4be31ac385</item>
         <item>ludo_ui_77f0436d3e8e</item>
         <item>ludo_ui_f22b59b21027</item>
+        <item>ludo_ui_80b3016c3b1a</item>
         <item>ludo_ui_2f2578470973</item>
         <item>ludo_ui_82dfe45b4d10</item>
         <item>ludo_ui_8a4e60471b34</item>
@@ -1726,7 +1792,9 @@
         <item>ludo_ui_4c52d61bb3b2</item>
     </string-array>
     <string-array name="ludo_ui_string_values" translatable="false">
-        <item>@string/ludo_ui_35589afe1eb3</item>
+        <item>@string/ludo_ui_49b1e6bfc7e8</item>
+        <item>@string/ludo_ui_abdd7eb0dc9d</item>
+        <item>@string/ludo_ui_1752de6ba52a</item>
         <item>@string/ludo_ui_00c011af5d7e</item>
         <item>@string/ludo_ui_20950ea29498</item>
         <item>@string/ludo_ui_1df12c7cbe7f</item>
@@ -1802,6 +1870,7 @@
         <item>@string/ludo_ui_639892c312cb</item>
         <item>@string/ludo_ui_f6be1be64443</item>
         <item>@string/ludo_ui_237724107d5a</item>
+        <item>@string/ludo_ui_4e60f82060bc</item>
         <item>@string/ludo_ui_1f797564f784</item>
         <item>@string/ludo_ui_3ae11c725c30</item>
         <item>@string/ludo_ui_fa6c3752cd00</item>
@@ -1816,7 +1885,13 @@
         <item>@string/ludo_ui_82dd2cdf36f9</item>
         <item>@string/ludo_ui_99613c74ce01</item>
         <item>@string/ludo_ui_a12279b18c9c</item>
-        <item>@string/ludo_ui_d2004f363ba8</item>
+        <item>@string/ludo_ui_9b6bfb1f0025</item>
+        <item>@string/ludo_ui_447a2b726969</item>
+        <item>@string/ludo_ui_dee223a19ecf</item>
+        <item>@string/ludo_ui_75a941e17708</item>
+        <item>@string/ludo_ui_efef467f50b9</item>
+        <item>@string/ludo_ui_b2044489487c</item>
+        <item>@string/ludo_ui_f07d436bafbd</item>
         <item>@string/ludo_ui_3d3d9d394f28</item>
         <item>@string/ludo_ui_a001af75ee89</item>
         <item>@string/ludo_ui_96744d827a0f</item>
@@ -1849,17 +1924,16 @@
         <item>@string/ludo_ui_7935be117c36</item>
         <item>@string/ludo_ui_28f176c17b3d</item>
         <item>@string/ludo_ui_7f025ec3f529</item>
-        <item>@string/ludo_ui_6536e0450199</item>
         <item>@string/ludo_ui_e4636d467ea5</item>
         <item>@string/ludo_ui_07dee45ea568</item>
         <item>@string/ludo_ui_314ccd964ef6</item>
         <item>@string/ludo_ui_73a7ddd505f2</item>
         <item>@string/ludo_ui_cd6a7b876852</item>
         <item>@string/ludo_ui_77dfd2135f4d</item>
+        <item>@string/ludo_ui_772a4bcb6564</item>
         <item>@string/ludo_ui_e8e15d94efc7</item>
         <item>@string/ludo_ui_f9281bf09229</item>
         <item>@string/ludo_ui_909907a57141</item>
-        <item>@string/ludo_ui_8ce34e15658c</item>
         <item>@string/ludo_ui_e38ede065e67</item>
         <item>@string/ludo_ui_09a560fe5f18</item>
         <item>@string/ludo_ui_09c0c3df4b66</item>
@@ -1887,8 +1961,9 @@
         <item>@string/ludo_ui_6ae9a17853b9</item>
         <item>@string/ludo_ui_349507e41dd8</item>
         <item>@string/ludo_ui_d2eaf2aa1512</item>
-        <item>@string/ludo_ui_77de189161e5</item>
+        <item>@string/ludo_ui_f7a46847bb06</item>
         <item>@string/ludo_ui_bc850fa299e9</item>
+        <item>@string/ludo_ui_60d1b0f7f4a8</item>
         <item>@string/ludo_ui_c6dfa97a611d</item>
         <item>@string/ludo_ui_03d9c10fee4d</item>
         <item>@string/ludo_ui_83c87884b09b</item>
@@ -1909,6 +1984,7 @@
         <item>@string/ludo_ui_73834db36d39</item>
         <item>@string/ludo_ui_c832f75cc878</item>
         <item>@string/ludo_ui_bc407a9def6b</item>
+        <item>@string/ludo_ui_2bef474e8add</item>
         <item>@string/ludo_ui_04aac4c04182</item>
         <item>@string/ludo_ui_2f7373996064</item>
         <item>@string/ludo_ui_5d26256d604b</item>
@@ -1954,6 +2030,7 @@
         <item>@string/ludo_ui_26f077508f91</item>
         <item>@string/ludo_ui_17b902de1662</item>
         <item>@string/ludo_ui_fdc0ce7968aa</item>
+        <item>@string/ludo_ui_ef7edaf8f9a4</item>
         <item>@string/ludo_ui_14c264de296f</item>
         <item>@string/ludo_ui_73ef463ec7ee</item>
         <item>@string/ludo_ui_5dbbfd8d7380</item>
@@ -1991,6 +2068,7 @@
         <item>@string/ludo_ui_2b0b33a9533a</item>
         <item>@string/ludo_ui_5090a9e78c89</item>
         <item>@string/ludo_ui_68e6a910db6d</item>
+        <item>@string/ludo_ui_2b9eceb7a86a</item>
         <item>@string/ludo_ui_6ab05be1c205</item>
         <item>@string/ludo_ui_7bb1675d4093</item>
         <item>@string/ludo_ui_975388395a7a</item>
@@ -2014,6 +2092,7 @@
         <item>@string/ludo_ui_672b22cc516e</item>
         <item>@string/ludo_ui_6cf4b5b94b33</item>
         <item>@string/ludo_ui_1011eeb27ed5</item>
+        <item>@string/ludo_ui_b74bdee9c34f</item>
         <item>@string/ludo_ui_d52c65afcc2a</item>
         <item>@string/ludo_ui_ad7756220fdb</item>
         <item>@string/ludo_ui_5e2be5b6616c</item>
@@ -2045,6 +2124,7 @@
         <item>@string/ludo_ui_d5f998a403b7</item>
         <item>@string/ludo_ui_9113c6c0c1f9</item>
         <item>@string/ludo_ui_17d53e0e6a68</item>
+        <item>@string/ludo_ui_adde761983f4</item>
         <item>@string/ludo_ui_317dbac90743</item>
         <item>@string/ludo_ui_475259821f42</item>
         <item>@string/ludo_ui_e51335897c0e</item>
@@ -2083,7 +2163,7 @@
         <item>@string/ludo_ui_90ccd6497400</item>
         <item>@string/ludo_ui_0f3f60b7c574</item>
         <item>@string/ludo_ui_70f8bb9a8a53</item>
-        <item>@string/ludo_ui_d8a871b4992e</item>
+        <item>@string/ludo_ui_4543a03c3636</item>
         <item>@string/ludo_ui_5aa588714ab4</item>
         <item>@string/ludo_ui_2f488ffc82cc</item>
         <item>@string/ludo_ui_4ec00394908f</item>
@@ -2092,9 +2172,11 @@
         <item>@string/ludo_ui_4dabfb26fa78</item>
         <item>@string/ludo_ui_bcdc18a50d5a</item>
         <item>@string/ludo_ui_b325dab367bc</item>
+        <item>@string/ludo_ui_881b9a8a7c99</item>
         <item>@string/ludo_ui_ae1d91a2a7b3</item>
         <item>@string/ludo_ui_72d75745e517</item>
         <item>@string/ludo_ui_b3c92eecf0aa</item>
+        <item>@string/ludo_ui_e9c00055f301</item>
         <item>@string/ludo_ui_3e2c5704094d</item>
         <item>@string/ludo_ui_bbd88bff92de</item>
         <item>@string/ludo_ui_967ce367d89d</item>
@@ -2134,7 +2216,6 @@
         <item>@string/ludo_ui_c78791a3f0e1</item>
         <item>@string/ludo_ui_73a393390615</item>
         <item>@string/ludo_ui_5ae481644a06</item>
-        <item>@string/ludo_ui_7ee89b418040</item>
         <item>@string/ludo_ui_aeec316868da</item>
         <item>@string/ludo_ui_79194ba16f36</item>
         <item>@string/ludo_ui_7998be8d446d</item>
@@ -2161,6 +2242,7 @@
         <item>@string/ludo_ui_c18920c370b7</item>
         <item>@string/ludo_ui_762379d64d72</item>
         <item>@string/ludo_ui_23f2ec0a7133</item>
+        <item>@string/ludo_ui_a798882f1c31</item>
         <item>@string/ludo_ui_3e7dc459e718</item>
         <item>@string/ludo_ui_cff01302121c</item>
         <item>@string/ludo_ui_cfb6dd4663ed</item>
@@ -2170,7 +2252,7 @@
         <item>@string/ludo_ui_21796852cf71</item>
         <item>@string/ludo_ui_b50d45ff9748</item>
         <item>@string/ludo_ui_5076721c4060</item>
-        <item>@string/ludo_ui_424d6d3ea59e</item>
+        <item>@string/ludo_ui_941c358a6562</item>
         <item>@string/ludo_ui_918c53a2d612</item>
         <item>@string/ludo_ui_f92bcb6a06d2</item>
         <item>@string/ludo_ui_0ce65b26dcd3</item>
@@ -2194,6 +2276,7 @@
         <item>@string/ludo_ui_41937b20fbe8</item>
         <item>@string/ludo_ui_5a7d7bc91620</item>
         <item>@string/ludo_ui_66ec628cb55d</item>
+        <item>@string/ludo_ui_a840f880b6d0</item>
         <item>@string/ludo_ui_7d361c1b8e77</item>
         <item>@string/ludo_ui_323ea30c1dcc</item>
         <item>@string/ludo_ui_9791bc4d7273</item>
@@ -2202,13 +2285,13 @@
         <item>@string/ludo_ui_479fb34bdbf4</item>
         <item>@string/ludo_ui_35f005157cfd</item>
         <item>@string/ludo_ui_32e087f099be</item>
-        <item>@string/ludo_ui_3520cf6de570</item>
-        <item>@string/ludo_ui_71fb0c9b4bb7</item>
         <item>@string/ludo_ui_7748a492c37f</item>
+        <item>@string/ludo_ui_c0e8c2bdbbd2</item>
         <item>@string/ludo_ui_a40a9be00a9a</item>
         <item>@string/ludo_ui_43b19811192e</item>
         <item>@string/ludo_ui_7f19ae34bd22</item>
         <item>@string/ludo_ui_f83cc9942f62</item>
+        <item>@string/ludo_ui_155a1fae518d</item>
         <item>@string/ludo_ui_928b7c48a60a</item>
         <item>@string/ludo_ui_64b683f2d569</item>
         <item>@string/ludo_ui_bfe79debcedd</item>
@@ -2280,7 +2363,6 @@
         <item>@string/ludo_ui_a1bc5e5a8263</item>
         <item>@string/ludo_ui_cab917ed457d</item>
         <item>@string/ludo_ui_506d30c8d498</item>
-        <item>@string/ludo_ui_1c003b19b650</item>
         <item>@string/ludo_ui_14109fb22c67</item>
         <item>@string/ludo_ui_6457101757c9</item>
         <item>@string/ludo_ui_e53407cfe1a5</item>
@@ -2291,7 +2373,6 @@
         <item>@string/ludo_ui_61ff4e3e4855</item>
         <item>@string/ludo_ui_1c14905906a3</item>
         <item>@string/ludo_ui_7d8ce1432689</item>
-        <item>@string/ludo_ui_5710640cf206</item>
         <item>@string/ludo_ui_6c2f2888c561</item>
         <item>@string/ludo_ui_a66e99deec4a</item>
         <item>@string/ludo_ui_16d765a4c83a</item>
@@ -2312,12 +2393,13 @@
         <item>@string/ludo_ui_24249b670125</item>
         <item>@string/ludo_ui_6f675f9eb4f7</item>
         <item>@string/ludo_ui_647bf4ae5c62</item>
-        <item>@string/ludo_ui_1042d6afbaa2</item>
         <item>@string/ludo_ui_a89e6448fed9</item>
         <item>@string/ludo_ui_9306fa43de14</item>
         <item>@string/ludo_ui_0e852d14f342</item>
         <item>@string/ludo_ui_7e7e302f85da</item>
         <item>@string/ludo_ui_6c21f53a0e2e</item>
+        <item>@string/ludo_ui_6437b7bf6558</item>
+        <item>@string/ludo_ui_f9581c56165a</item>
         <item>@string/ludo_ui_76eec760c9b6</item>
         <item>@string/ludo_ui_5252c4778494</item>
         <item>@string/ludo_ui_1a337d149fad</item>
@@ -2325,12 +2407,15 @@
         <item>@string/ludo_ui_9d80f91f7fd0</item>
         <item>@string/ludo_ui_eb0494062684</item>
         <item>@string/ludo_ui_5af7e4c32235</item>
+        <item>@string/ludo_ui_a8281b5b2b4e</item>
+        <item>@string/ludo_ui_7a61f6b0da29</item>
         <item>@string/ludo_ui_25a5aef56243</item>
         <item>@string/ludo_ui_9835b11f4a9c</item>
         <item>@string/ludo_ui_032d71749fd9</item>
         <item>@string/ludo_ui_e963907dac5c</item>
         <item>@string/ludo_ui_cea56068de17</item>
         <item>@string/ludo_ui_efc90c2d6a1a</item>
+        <item>@string/ludo_ui_c0f85d667973</item>
         <item>@string/ludo_ui_0e601807787a</item>
         <item>@string/ludo_ui_92a0d7d4d561</item>
         <item>@string/ludo_ui_9e4f4002089e</item>
@@ -2344,6 +2429,7 @@
         <item>@string/ludo_ui_7cd45b9c3aba</item>
         <item>@string/ludo_ui_186cd7400991</item>
         <item>@string/ludo_ui_03d4b0566642</item>
+        <item>@string/ludo_ui_b6a077690f45</item>
         <item>@string/ludo_ui_c58ca911794f</item>
         <item>@string/ludo_ui_140f9785d041</item>
         <item>@string/ludo_ui_0f4dfa4d3ac7</item>
@@ -2365,6 +2451,7 @@
         <item>@string/ludo_ui_f2e1c7fad591</item>
         <item>@string/ludo_ui_923c86f65dbe</item>
         <item>@string/ludo_ui_9f1d7a855245</item>
+        <item>@string/ludo_ui_db6e7e410412</item>
         <item>@string/ludo_ui_ebdfc8c77200</item>
         <item>@string/ludo_ui_5e397fcfba2a</item>
         <item>@string/ludo_ui_3ad2dd829664</item>
@@ -2379,7 +2466,6 @@
         <item>@string/ludo_ui_6ddcb9e4747f</item>
         <item>@string/ludo_ui_6f49c31192f5</item>
         <item>@string/ludo_ui_efc007a393f6</item>
-        <item>@string/ludo_ui_ef42723dcd47</item>
         <item>@string/ludo_ui_f4f1d78de313</item>
         <item>@string/ludo_ui_61c8443efd1d</item>
         <item>@string/ludo_ui_101ac5e932c0</item>
@@ -2389,6 +2475,7 @@
         <item>@string/ludo_ui_c70a890d1411</item>
         <item>@string/ludo_ui_d8973b8edfe5</item>
         <item>@string/ludo_ui_6d31bf00d7ed</item>
+        <item>@string/ludo_ui_c7f73bb54d92</item>
         <item>@string/ludo_ui_29cd612b0c9d</item>
         <item>@string/ludo_ui_3d2d7b1c3400</item>
         <item>@string/ludo_ui_09ca55ca52d2</item>
@@ -2408,6 +2495,7 @@
         <item>@string/ludo_ui_ad7c3cc73f9c</item>
         <item>@string/ludo_ui_da1154f70815</item>
         <item>@string/ludo_ui_3e03229d39e4</item>
+        <item>@string/ludo_ui_751bd80480cf</item>
         <item>@string/ludo_ui_b6c149c3e004</item>
         <item>@string/ludo_ui_d1aa0503612a</item>
         <item>@string/ludo_ui_854ec0cee32c</item>
@@ -2434,6 +2522,7 @@
         <item>@string/ludo_ui_2b7f23c8cf81</item>
         <item>@string/ludo_ui_090fbc8b1dfa</item>
         <item>@string/ludo_ui_ae768f766f75</item>
+        <item>@string/ludo_ui_175726c76fe2</item>
         <item>@string/ludo_ui_0844d6deb0d0</item>
         <item>@string/ludo_ui_52db564b0ad8</item>
         <item>@string/ludo_ui_1193ba31f109</item>
@@ -2453,7 +2542,6 @@
         <item>@string/ludo_ui_279c771ae60c</item>
         <item>@string/ludo_ui_f4b9b7b937be</item>
         <item>@string/ludo_ui_7e380be8dc28</item>
-        <item>@string/ludo_ui_987908d67846</item>
         <item>@string/ludo_ui_9a0ec1597684</item>
         <item>@string/ludo_ui_ed053ef265d4</item>
         <item>@string/ludo_ui_cccc8006e972</item>
@@ -2475,6 +2563,8 @@
         <item>@string/ludo_ui_4441f77bf7c2</item>
         <item>@string/ludo_ui_2d6191305b76</item>
         <item>@string/ludo_ui_b5515f4a1172</item>
+        <item>@string/ludo_ui_2e9807f6ce2b</item>
+        <item>@string/ludo_ui_973bd523b425</item>
         <item>@string/ludo_ui_dd697aa8cce5</item>
         <item>@string/ludo_ui_05a2cbc7981d</item>
         <item>@string/ludo_ui_2d79f6dbae28</item>
@@ -2487,13 +2577,16 @@
         <item>@string/ludo_ui_4d206a8103d3</item>
         <item>@string/ludo_ui_cfee1d9fb44d</item>
         <item>@string/ludo_ui_cef2fe093b68</item>
+        <item>@string/ludo_ui_712d0a1324bf</item>
         <item>@string/ludo_ui_042c862e4467</item>
         <item>@string/ludo_ui_c135dc68c756</item>
+        <item>@string/ludo_ui_ba0486ff4d26</item>
         <item>@string/ludo_ui_f5eeb94b4168</item>
         <item>@string/ludo_ui_edf404d0db32</item>
         <item>@string/ludo_ui_c8c5d5d936ef</item>
         <item>@string/ludo_ui_1f8dc1a6076e</item>
         <item>@string/ludo_ui_611bc125b7ad</item>
+        <item>@string/ludo_ui_642a43c57080</item>
         <item>@string/ludo_ui_9a2248f7c4de</item>
         <item>@string/ludo_ui_ecca88090fa6</item>
         <item>@string/ludo_ui_ab7cd7333778</item>
@@ -2521,7 +2614,6 @@
         <item>@string/ludo_ui_3b62b4e7ef0b</item>
         <item>@string/ludo_ui_d16ad2dcc6af</item>
         <item>@string/ludo_ui_9d4ac43d5e24</item>
-        <item>@string/ludo_ui_f60180e1681f</item>
         <item>@string/ludo_ui_e71f1539a41b</item>
         <item>@string/ludo_ui_cc8374cfe9ab</item>
         <item>@string/ludo_ui_2f4699b3561a</item>
@@ -2534,32 +2626,38 @@
         <item>@string/ludo_ui_cc1889618588</item>
         <item>@string/ludo_ui_30b686daceae</item>
         <item>@string/ludo_ui_cedeb8359e62</item>
-        <item>@string/ludo_ui_ffc6933e9929</item>
         <item>@string/ludo_ui_8cddf031638e</item>
         <item>@string/ludo_ui_33d30632848d</item>
         <item>@string/ludo_ui_acd5dad06944</item>
         <item>@string/ludo_ui_94dfbc349ccb</item>
         <item>@string/ludo_ui_c26c33fa1c5a</item>
+        <item>@string/ludo_ui_e9a3d720e3a1</item>
         <item>@string/ludo_ui_223b7a59451b</item>
         <item>@string/ludo_ui_a187509aa2af</item>
         <item>@string/ludo_ui_678826b14b59</item>
         <item>@string/ludo_ui_c7b5a7b0cbaf</item>
         <item>@string/ludo_ui_3538651781ba</item>
+        <item>@string/ludo_ui_d80df5a7351e</item>
         <item>@string/ludo_ui_e52e5e6cd50e</item>
         <item>@string/ludo_ui_58361b407af3</item>
         <item>@string/ludo_ui_fab1a5239120</item>
         <item>@string/ludo_ui_984d2720f42d</item>
+        <item>@string/ludo_ui_b267c16800dc</item>
+        <item>@string/ludo_ui_e55d27ea764b</item>
         <item>@string/ludo_ui_289db96deff7</item>
         <item>@string/ludo_ui_68c8484e24b4</item>
         <item>@string/ludo_ui_02320460023a</item>
         <item>@string/ludo_ui_371ab0696168</item>
         <item>@string/ludo_ui_4e3adcfe37c3</item>
         <item>@string/ludo_ui_b6c015d12e1b</item>
+        <item>@string/ludo_ui_f6ee2f8d6c9a</item>
         <item>@string/ludo_ui_ac33d641f4c9</item>
         <item>@string/ludo_ui_905cb326c779</item>
         <item>@string/ludo_ui_c332ea8353dc</item>
+        <item>@string/ludo_ui_e7571a9c218d</item>
         <item>@string/ludo_ui_df8b589c00ef</item>
         <item>@string/ludo_ui_92500d4a0f2d</item>
+        <item>@string/ludo_ui_3241663e5b65</item>
         <item>@string/ludo_ui_d113c983a8d8</item>
         <item>@string/ludo_ui_9ffdae19741a</item>
         <item>@string/ludo_ui_7df634b6ad84</item>
@@ -2567,6 +2665,7 @@
         <item>@string/ludo_ui_7f4be31ac385</item>
         <item>@string/ludo_ui_77f0436d3e8e</item>
         <item>@string/ludo_ui_f22b59b21027</item>
+        <item>@string/ludo_ui_80b3016c3b1a</item>
         <item>@string/ludo_ui_2f2578470973</item>
         <item>@string/ludo_ui_82dfe45b4d10</item>
         <item>@string/ludo_ui_8a4e60471b34</item>

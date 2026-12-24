@@ -276,6 +276,23 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Quick result explains when equal home counts come down to steps',
+    (tester) async {
+      final state = await _play(AppState.quickLudoMode);
+      state.lastSnapshot = _position(state.lastSnapshot!, [
+        [30, 8],
+        [0, 39],
+      ], deadline: 1);
+      state.rollDice();
+      await _screen(tester, state, const ResultsScreen());
+      expect(find.text('Tied on tokens · won by 1 step'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1300));
+    },
+  );
+
   testWidgets('Quick Ludo ends immediately when the second token finishes', (
     tester,
   ) async {

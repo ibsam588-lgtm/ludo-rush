@@ -1,13 +1,39 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/localized_text.dart';
 import '../models/season_progress.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import '../l10n/localized_text.dart';
+import 'profile_avatar.dart';
 
-const _surface = Color(0xff351958);
-const _muted = Color(0xffd3c6ec);
-const _mint = Color(0xff71f3c3);
+part 'season_cup.dart';
+part 'season_goals.dart';
+
+const _night = Color(0xff180d2f);
+const _surface = Color(0xff342050);
+const _muted = Color(0xffd2c1e3);
+const _lilac = Color(0xffd3acff);
+const _mint = Color(0xff70f4c3);
+const _gold = Color(0xffffda54);
+const _note = TextStyle(
+  fontSize: 12,
+  height: 1.37,
+  color: _muted,
+  fontWeight: FontWeight.w500,
+);
+const _images = 'assets/images/rush/rush_';
+
+TextStyle _bold(double size, [Color color = Colors.white]) => TextStyle(
+  fontWeight: FontWeight.w900,
+  fontSize: size,
+  color: color,
+  height: 1.17,
+);
+
+Widget _fit(String text, TextStyle style) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: LocalizedText(text, style: style, maxLines: 1),
+);
 
 Future<void> showSeason(
   BuildContext context,
@@ -19,14 +45,16 @@ Future<void> showSeason(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: const Color(0xff200e38),
+    constraints: const BoxConstraints(maxWidth: 580),
+    backgroundColor: _night,
+    clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
     ),
     builder: (context) => SafeArea(
       top: false,
       child: FractionallySizedBox(
-        heightFactor: .88,
+        heightFactor: .93,
         child: DefaultTabController(
           initialIndex: cup
               ? 2
@@ -38,63 +66,104 @@ Future<void> showSeason(
             listenable: state,
             builder: (context, _) {
               final progress = state.season;
-              return Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 4, 2),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: LocalizedText(
-                            progress.season,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 19,
+              return DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xff471257), _night, Color(0xff190f35)],
+                    stops: [0, .43, 1],
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      height: 4,
+                      width: 40,
+                      margin: const EdgeInsets.only(top: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        0,
+                        4,
+                        0,
+                      ),
+                      child: Row(
+                        children: [
+                          Image.asset(
+                            '${_images}game_mascot_mobile_v1.png',
+                            width: 28,
+                            height: 40,
+                            excludeFromSemantics: true,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _fit(progress.season, _bold(19)),
                             ),
                           ),
-                        ),
-                        const Icon(Icons.star_rounded, color: goldColor),
-                        Text(
-                          ' ${progress.stars}',
-                          style: const TextStyle(
-                            color: goldColor,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
+                          const SizedBox(width: 6),
+                          _Tag(
+                            '${progress.stars}',
+                            _gold,
+                            icon: Icons.star_rounded,
                           ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.close_rounded,
+                          CloseButton(
                             color: Colors.white,
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xff15092c),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: TabBar(
+                        labelColor: Colors.white,
+                        unselectedLabelColor: _muted,
+                        labelStyle: _bold(13),
+                        unselectedLabelStyle: _bold(13),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        dividerHeight: 0,
+                        indicator: BoxDecoration(
+                          border: Border.all(color: const Color(0xffc492ee)),
+                          borderRadius: BorderRadius.circular(12),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xff933fcb), Color(0xff54228c)],
                           ),
                         ),
-                      ],
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                        tabs: const [
+                          _SeasonTab(Icons.flag_rounded, 'Missions'),
+                          _SeasonTab(Icons.shield_rounded, 'Leagues'),
+                          _SeasonTab(Icons.emoji_events_rounded, 'Cup'),
+                        ],
+                      ),
                     ),
-                  ),
-                  const TabBar(
-                    labelColor: goldColor,
-                    unselectedLabelColor: _muted,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    indicatorColor: goldColor,
-                    labelPadding: EdgeInsets.symmetric(horizontal: 4),
-                    tabs: [
-                      Tab(child: LocalizedText('Missions')),
-                      Tab(child: LocalizedText('Leagues')),
-                      Tab(child: LocalizedText('Cup')),
-                    ],
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        _Missions(state),
-                        _LeaguePanel(state),
-                        _CupPanel(state),
-                      ],
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _Missions(state),
+                          _LeaguePanel(state),
+                          _CupPanel(state),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             },
           ),
@@ -105,416 +174,232 @@ Future<void> showSeason(
   if (play == true && context.mounted) await state.startCupRound();
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.subtitle, this.children);
-  final String title, subtitle;
+class _SeasonTab extends StatelessWidget {
+  const _SeasonTab(this.icon, this.text);
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 38,
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17),
+            const SizedBox(width: 5),
+            LocalizedText(text),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Page extends StatelessWidget {
+  const _Page(this.name, this.children);
+  final String name;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
+    key: PageStorageKey('season-$name'),
+    padding: const EdgeInsets.fromLTRB(13, 12, 13, 20),
+    children: children,
+  );
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag(this.text, this.tint, {this.icon});
+  final String text;
+  final Color tint;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(0xbb120827),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: tint.withAlpha(100)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: tint),
+          const SizedBox(width: 3),
+        ],
+        LocalizedText(
+          text,
+          style: _bold(icon == Icons.star_rounded ? 15 : 11, tint),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.title, this.detail);
+  final String title, detail;
+  @override
+  Widget build(BuildContext context) => Row(
     children: [
-      LocalizedText(
-        title,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 22,
-          fontWeight: FontWeight.w900,
+      Expanded(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _fit(title, _bold(18)),
         ),
       ),
-      const SizedBox(height: 5),
-      LocalizedText(
-        subtitle,
-        style: const TextStyle(color: _muted, fontSize: 13),
+      const SizedBox(width: 10),
+      Flexible(
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: _fit(detail, _bold(13, _gold)),
+        ),
       ),
-      const SizedBox(height: 16),
-      ...children,
     ],
   );
 }
 
-class _Card extends StatelessWidget {
-  const _Card(this.child, {this.selected = false});
-  final bool selected;
+class _Showcase extends StatelessWidget {
+  const _Showcase({
+    required this.child,
+    this.color = _gold,
+    this.image = 'home_royal_backdrop',
+    this.side = false,
+  });
   final Widget child;
+  final String image;
+  final Color color;
+  final bool side;
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: selected ? const Color(0xff4c285c) : _surface,
-      border: Border.all(color: selected ? goldColor : Colors.white12),
-      borderRadius: BorderRadius.circular(15),
+    clipBehavior: Clip.antiAlias,
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(21),
+      border: Border.all(color: color.withAlpha(190), width: 1.5),
     ),
-    child: child,
+    decoration: BoxDecoration(
+      color: _night,
+      borderRadius: BorderRadius.circular(21),
+
+      boxShadow: [BoxShadow(color: color.withAlpha(28), blurRadius: 16)],
+    ),
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            '$_images${image}_mobile_v1.jpg',
+            fit: BoxFit.cover,
+            alignment: side ? Alignment.center : Alignment.topCenter,
+            excludeFromSemantics: true,
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: side
+                  ? const LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [
+                        Color(0xff230f49),
+                        Color(0xef38175e),
+                        Color(0x20342145),
+                      ],
+                      stops: [0, .53, 1],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xd8220d34),
+                        Color(0x3306062d),
+                        Color(0xcd170623),
+                      ],
+                      stops: [0, .43, .83],
+                    ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    ),
   );
 }
 
-class _Missions extends StatelessWidget {
-  const _Missions(this.state);
-  final AppState state;
+class _Prize extends StatelessWidget {
+  const _Prize(
+    this.image, {
+    required this.size,
+    required this.accent,
+    this.locked = false,
+  });
+  final String image;
+  final double size;
+  final Color accent;
+  final bool locked;
   @override
-  Widget build(BuildContext context) {
-    final s = state.season;
-    return _Section(
-      'Daily missions',
-      'Earn a star for each goal. Solo and online games count. Resets at 00:00 UTC.',
-      [
-        for (final m in s.missions)
-          _Card(
-            Column(
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      m.count == m.goal
-                          ? Icons.stars_rounded
-                          : Icons.star_border_rounded,
-                      color: m.count == m.goal ? goldColor : _muted,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: LocalizedText(
-                        m.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '  ${m.count} / ${m.goal}',
-                      style: const TextStyle(
-                        color: _mint,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                LinearProgressIndicator(
-                  value: m.count / m.goal,
-                  color: _mint,
-                  backgroundColor: Colors.white12,
-                  borderRadius: BorderRadius.circular(4),
-                  minHeight: 6,
-                ),
-              ],
-            ),
-            selected: m.count == m.goal,
-          ),
-        const SizedBox(height: 10),
-        const LocalizedText(
-          'Profile badges',
-          style: TextStyle(
-            color: goldColor,
-            fontWeight: FontWeight.w900,
-            fontSize: 18,
-          ),
-        ),
-        const SizedBox(height: 10),
-        for (final badge in s.badges(state.wins))
-          _Card(
-            Row(
-              children: [
-                Icon(
-                  badge.unlocked
-                      ? Icons.workspace_premium_rounded
-                      : Icons.lock_outline_rounded,
-                  color: badge.unlocked ? goldColor : _muted,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LocalizedText(
-                        badge.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      LocalizedText(
-                        badge.need,
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        const LocalizedText(
-          'Mission stars and badges are saved on this device.',
-          style: TextStyle(color: _muted),
-        ),
-      ],
-    );
-  }
-}
-
-class ProfileBadges extends StatelessWidget {
-  const ProfileBadges(this.state, {super.key});
-  final AppState state;
-  @override
-  Widget build(BuildContext context) {
-    final earned = state.season.badges(state.wins).where((b) => b.unlocked);
-    return Material(
-      color: const Color(0xff301043),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => showSeason(context, state),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              const Icon(Icons.workspace_premium_rounded, color: goldColor),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LocalizedText(
-                      '${state.league.title}  •  ${earned.length} badges',
-                      style: const TextStyle(
-                        color: goldColor,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (earned.isEmpty)
-                      const LocalizedText(
-                        'View missions and badges',
-                        style: TextStyle(color: _muted, fontSize: 12),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final b in earned)
-                            LocalizedText(
-                              b.name,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: _muted),
+  Widget build(BuildContext context) => Center(
+    child: SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white,
+              accent,
+              Color.lerp(accent, Colors.black, .43)!,
+              accent,
             ],
           ),
+          boxShadow: [BoxShadow(color: accent.withAlpha(60), blurRadius: 8)],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: EdgeInsets.all(size * .044),
+              child: ClipOval(
+                child: Transform.scale(
+                  scale: image == 'victory_parade' ? 1.14 : 1.31,
+                  alignment: image == 'victory_parade'
+                      ? Alignment.topCenter
+                      : Alignment.center,
+                  child: Image.asset(
+                    '${_images}gift_${image}_mobile_v1.webp',
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
+                    color: locked ? const Color(0x75423c5d) : null,
+                    colorBlendMode: BlendMode.srcATop,
+                  ),
+                ),
+              ),
+            ),
+            if (locked)
+              PositionedDirectional(
+                end: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _night,
+                    border: Border.all(color: _muted),
+                  ),
+                  child: const Icon(
+                    Icons.lock_rounded,
+                    color: Colors.white,
+                    size: 12,
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _LeaguePanel extends StatelessWidget {
-  const _LeaguePanel(this.state);
-  final AppState state;
-  @override
-  Widget build(BuildContext context) {
-    final current = state.league, next = current.next;
-    final players = [
-      for (final p in state.friends) MapEntry(p.displayName, p.rating),
-      MapEntry('You', state.rating),
-    ]..sort((a, b) => b.value.compareTo(a.value));
-    return _Section(
-      '${current.title}  •  ${state.rating}',
-      next == null
-          ? 'You reached the top league. Keep playing to defend your rating.'
-          : '${next.minimum - state.rating} points to ${next.title}. Online wins earn 12 points and losses cost 6. Practice keeps your rating unchanged.',
-      [
-        if (next != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: LinearProgressIndicator(
-              color: goldColor,
-              backgroundColor: Colors.white12,
-              minHeight: 7,
-              value:
-                  (state.rating - current.minimum) /
-                  (next.minimum - current.minimum),
-            ),
-          ),
-        for (final tier in RankedLeague.values.toList().reversed)
-          _Card(
-            Row(
-              children: [
-                Icon(
-                  Icons.shield_rounded,
-                  color: const [
-                    Color(0xffef935d),
-                    Color(0xffc6cee3),
-                    goldColor,
-                    Color(0xff65f9ff),
-                    Color(0xfff794ff),
-                  ][tier.index],
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: LocalizedText(
-                    tier.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                Text('${tier.minimum}+', style: const TextStyle(color: _muted)),
-              ],
-            ),
-            selected: tier == current,
-          ),
-        if (players.length > 1) ...[
-          const SizedBox(height: 12),
-          const LocalizedText(
-            'Friend standings',
-            style: TextStyle(
-              color: goldColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-          for (final p in players)
-            ListTile(
-              title: LocalizedText(
-                p.key,
-                style: const TextStyle(color: Colors.white),
-              ),
-              subtitle: LocalizedText(
-                RankedLeague.forRating(p.value).title,
-                style: const TextStyle(color: _muted),
-              ),
-              trailing: Text(
-                '${p.value}',
-                style: const TextStyle(color: goldColor),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _CupPanel extends StatelessWidget {
-  const _CupPanel(this.state);
-  final AppState state;
-  @override
-  Widget build(BuildContext context) {
-    final s = state.season;
-    final stages = s.bracket('You');
-    final title = s.eliminated
-        ? 'Knocked out'
-        : s.cupOver
-        ? 'Cup champion!'
-        : SeasonProgress.rounds[s.round];
-    return _Section(
-      'Season cup  •  $title',
-      'Beat three of seven bots offline. The other matches are simulated. Ends ${s.endDate} UTC.',
-      [
-        _Card(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LocalizedText(
-                s.cupOver
-                    ? 'Winner  •  ${stages.last.first}'
-                    : '${s.opponent}  •  ${s.cupLevel.toUpperCase()}',
-                style: const TextStyle(
-                  color: goldColor,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 17,
-                ),
-              ),
-              const SizedBox(height: 6),
-              LocalizedText(
-                s.cupOver
-                    ? 'Lifetime cups won  ${s.cups}'
-                    : 'Classic Ludo. Win to advance. Resigning ends your run.',
-                style: const TextStyle(color: _muted, fontSize: 13),
-              ),
-              const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: s.cupOver
-                    ? state.restartCup
-                    : () => Navigator.pop(context, true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: goldColor,
-                  foregroundColor: bgDeep,
-                  minimumSize: const Size(0, 48),
-                ),
-                icon: Icon(
-                  s.cupOver ? Icons.refresh_rounded : Icons.play_arrow_rounded,
-                ),
-                label: LocalizedText(
-                  s.cupOver
-                      ? 'Draw new bracket'
-                      : 'Play ${SeasonProgress.rounds[s.round].toLowerCase()}',
-                ),
-              ),
-            ],
-          ),
-          selected: true,
-        ),
-        for (int r = 0; r < 3; r++) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: LocalizedText(
-              SeasonProgress.rounds[r],
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          _Card(
-            Column(
-              children: [
-                for (int i = 0; i < stages[r].length; i += 2)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        for (int k = 0; k < 2; k++) ...[
-                          if (k == 1)
-                            const Text(
-                              ' vs ',
-                              style: TextStyle(color: _muted, fontSize: 11),
-                            ),
-                          Expanded(
-                            child: LocalizedText(
-                              stages[r][i + k].isEmpty
-                                  ? 'TBD'
-                                  : stages[r][i + k],
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color:
-                                    stages[r + 1][i ~/ 2].isNotEmpty &&
-                                        stages[r][i + k] ==
-                                            stages[r + 1][i ~/ 2]
-                                    ? _mint
-                                    : stages[r][i + k] == 'You'
-                                    ? goldColor
-                                    : Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+    ),
+  );
 }

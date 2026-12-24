@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../widgets/play_lesson.dart';
 import '../models/game_snapshot.dart';
+import '../models/ludo_landing.dart';
+import '../widgets/ludo_move_choices.dart';
+import '../widgets/ludo_scoreboard.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ludo_board.dart';
@@ -169,11 +172,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             });
         }
 
+        final pendingRoll = state.lastRollSequence != _prevRollSequence &&
+            state.lastRollValue > 0;
         if (snapshot != null) {
           final rollSequence = state.lastRollSequence;
           final rollValue = state.lastRollValue;
           final rollerId = state.lastRollPlayerId;
-          if (rollSequence != _prevRollSequence && rollValue > 0) {
+          if (pendingRoll) {
             final streak = rollValue == 6 &&
                 rollerId != null &&
                 rollerId == _previousSixBy &&
@@ -287,26 +292,23 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final compact = constraints.maxHeight < 760;
-                          final topBarHeight = compact ? 50.0 : 58.0;
-                          final heroHeight = compact ? 90.0 : 108.0;
+                          final tight = compact && !snakesTable && snapshot?.status == 'playing';
+                          final topBarHeight = tight ? 44.0 : compact ? 50.0 : 58.0;
+                          final heroHeight = compact ? 90.0 : 104.0;
                           final actionHeight = snakesTable
                               ? (compact ? 158.0 : 188.0)
-                              : (compact ? 166.0 : 202.0);
+                              : (tight ? 143.0 : compact ? 166.0 : 188.0);
                           final boardGap = compact ? 5.0 : 8.0;
                           final boardAspect = snakesTable ? 1.13 : 1.0;
                           final availableWidth =
                               math.min(560.0, constraints.maxWidth - 14);
+                          // Leave room for the header gap, dock margin and footer.
+                          final boardSpace = constraints.maxHeight -
+                              topBarHeight - heroHeight - actionHeight -
+                              boardGap - (compact ? 4 : 6) - 12;
                           final boardWidth = snakesTable
                               ? availableWidth
-                              : math.min(
-                                  availableWidth,
-                                  math.max(
-                                      160.0,
-                                      constraints.maxHeight -
-                                          topBarHeight -
-                                          heroHeight -
-                                          actionHeight -
-                                          26));
+                              : math.min(availableWidth, math.max(160.0, boardSpace - 4));
                           final boardHeight = boardWidth * boardAspect;
                           final surface = snakesTable
                               ? SnakesLaddersBoard(
@@ -326,6 +328,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                   boardTheme: state.ludoBoardTheme,
                                   onPieceTap: state.movePiece,
                                   showWaitingOverlay: false,
+                                  showMoves: !_rolling && !pendingRoll && !state.isSpectator,
                                 );
 
                           final sender = snapshot?.seats
@@ -450,7 +453,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                     diceKey: _diceKey,
                                     canRoll: canRoll,
                                     legalCount: legalCount,
-                                    rolling: _rolling,
+                                    rolling: _rolling || pendingRoll,
                                     piecesMoving: _piecesMoving,
                                     moment: _moment,
                                     celebration: _avatarSequence,
@@ -500,8 +503,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                     Positioned.fill(
                                         child: Scrollbar(
                                       controller: _boardScroll,
-                                      thumbVisibility: true,
-                                      interactive: true,
+                                      thumbVisibility: snakesTable,
+                                      interactive: snakesTable,
                                       thickness: compact ? 3 : 4,
                                       radius: const Radius.circular(8),
                                       child: SingleChildScrollView(
@@ -512,8 +515,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                         dragStartBehavior: snakesTable
                                             ? DragStartBehavior.down
                                             : DragStartBehavior.start,
-                                        padding:
-                                            const EdgeInsets.only(bottom: 8),
+                                        padding: snakesTable
+                                            ? const EdgeInsets.only(bottom: 8)
+                                            : EdgeInsets.only(top: math.max(0.0, (boardSpace-boardHeight)/2)),
                                         child: Center(
                                             child: SizedBox(
                                           width: boardWidth,
@@ -586,7 +590,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                 diceKey: _diceKey,
                                 canRoll: canRoll,
                                 legalCount: legalCount,
-                                rolling: _rolling,
+                                rolling: _rolling || pendingRoll,
                                 piecesMoving: _piecesMoving,
                                 moment: _moment,
                                 celebration: _avatarSequence,
@@ -1778,6 +1782,20 @@ class _PlayerHeroBand extends StatelessWidget {
     final ownMoment = moment?.seat == mySeat ? moment : null;
     final helping = myTurn && mySeat != null && snapshot!.isTeam &&
         snapshot!.movingSeat(mySeat!) != mySeat;
+    if (playing && (snapshot!.isQuick || snapshot!.isTeam) &&
+        snapshot!.seats.any((s) => s.seat.isEven) &&
+        snapshot!.seats.any((s) => s.seat.isOdd)) {
+      return LudoScoreboard(
+        game: snapshot!,
+        mySeat: mySeat,
+        name: state.publicSeatName,
+        turn: helping ? 'Help your ally' : turn,
+        clock: snapshot!.isQuick && snapshot!.matchDeadlineAt > 0
+            ? _QuickClock(snapshot: snapshot!) : null,
+        turnTimer: snapshot!.turnDeadlineAt > 0
+            ? _TurnTimerChip(snapshot: snapshot!) : null,
+      );
+    }
     return AnimatedBuilder(
         animation: snakesTable ? const AlwaysStoppedAnimation(0.5) : pulse,
         builder: (context, _) {
@@ -2034,8 +2052,8 @@ class _PlayerActionRow extends StatelessWidget {
         !piecesMoving;
     final snakesTable = snapshot?.mode == AppState.snakesLaddersMode;
     // Snakes has one token, and a single legal Ludo move is unambiguous. When
-    // several Ludo gotis can move, the player must tap the highlighted goti so
-    // a central shortcut cannot silently choose a non-capturing move.
+    // several tokens can move, only an explicit choice on the board or in
+    // the move options should resolve the turn.
     final canQuickMove = showMove && (snakesTable || legalCount == 1);
     final canFillBots = waitingForPlayers &&
         state.privateInviteCode != null &&
@@ -2058,23 +2076,26 @@ class _PlayerActionRow extends StatelessWidget {
             ? 'Connecting...'
             : waitingForPlayers
                 ? (canFillBots ? 'Start with Bots' : 'Waiting for players')
-                : piecesMoving
+                : snapshot?.status == 'finished'
+                    ? 'Match complete'
+                    : piecesMoving
                     ? 'Moving...'
                     : rolling
                         ? 'Rolling'
                         : showMove
                             ? canQuickMove
-                                ? snakesTable
-                                    ? 'Move Token'
-                                    : 'Move Goti'
-                                : 'Choose Goti'
+                                ? 'Move token'
+                                : 'Choose a token'
                             : canRoll
                                 ? 'Tap to Roll'
                                 : isMyTurn
-                                    ? 'Choose Goti'
-                                    : 'Wait Turn';
+                                    ? 'Choose a token'
+                                    : 'Waiting for turn';
     final opponents =
         snapshot?.seats.where((s) => s.seat != mySeat).toList() ?? const [];
+    final previews = showMove && !snakesTable && !state.isSpectator
+        ? LudoLanding.choices(snapshot, mySeat)
+        : const <LudoLanding>[];
 
     final palette = MatchStyle.of(context);
     return Container(
@@ -2082,7 +2103,12 @@ class _PlayerActionRow extends StatelessWidget {
       height: height,
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       child: Column(children: [
-        if (opponents.isNotEmpty)
+        if (previews.isNotEmpty)
+          SizedBox(
+            height: 40,
+            child: LudoMoveChoices(moves: previews, onMove: state.movePiece),
+          )
+        else if (opponents.isNotEmpty)
           SizedBox(
               height: 40,
               child: _OpponentDock(
@@ -2094,14 +2120,14 @@ class _PlayerActionRow extends StatelessWidget {
                   moment: moment,
                   celebration: celebration,
                   compact: true)),
-        const SizedBox(height: 7),
+        const SizedBox(height: 5),
         Expanded(child: LayoutBuilder(builder: (context, box) {
-          final diceSize = math.min(96.0, math.max(48.0, box.maxHeight - 39));
+          final diceSize = math.min(96.0, math.max(36.0, box.maxHeight - 39));
           return Row(children: [
             SizedBox(
                 width: 48,
-                child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                child: FittedBox(fit: BoxFit.scaleDown, child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                           tooltip: LudoStringsScope.translate(context, 'Emoji'),
@@ -2118,7 +2144,7 @@ class _PlayerActionRow extends StatelessWidget {
                               backgroundColor: palette.surface,
                               foregroundColor: palette.accent),
                           icon: const Icon(Icons.chat_bubble_outline_rounded)),
-                    ])),
+                    ]))),
             const SizedBox(width: 8),
             Expanded(
                 child: Column(
@@ -2137,6 +2163,19 @@ class _PlayerActionRow extends StatelessWidget {
                       skin: state.diceSkin,
                       onTap: action),
                   const SizedBox(height: 5),
+                  if (showMove && !canQuickMove)
+                    const SizedBox(
+                      height: 32,
+                      child: FittedBox(fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.touch_app_rounded, color: goldColor, size: 20),
+                          SizedBox(width: 4),
+                          LocalizedText('Choose a token', style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                        ]),
+                      ),
+                    )
+                  else
                   SizedBox(
                       height: 32,
                       width: double.infinity,

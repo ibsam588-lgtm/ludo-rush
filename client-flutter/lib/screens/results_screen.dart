@@ -11,12 +11,15 @@ import '../services/levelplay_ad_service.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/levelplay_banner.dart';
+import '../widgets/cheer_crown.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/match_style.dart';
 import '../widgets/season_sheet.dart';
 import '../models/match_moment.dart';
 import '../models/match_rewards.dart';
 import '../l10n/localized_text.dart';
+
+part 'match_recap.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  RESULTS SCREEN — Celebratory match end screen
@@ -165,7 +168,7 @@ class _ResultsScreenState extends State<ResultsScreen>
     final snapshot = state.lastSnapshot;
     final myId = state.playerId;
     final replayMode = snapshot?.mode ?? state.pendingMatchMode;
-    final replayOffline = state.currentMatchIsBot;
+    final compact = MediaQuery.sizeOf(context).height < 700;
 
     bool won = false;
     String winnerName = 'Unknown';
@@ -189,9 +192,11 @@ class _ResultsScreenState extends State<ResultsScreen>
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      bottomNavigationBar: const SafeArea(
-        top: false,
-        child: LevelPlayBannerAd(placementName: 'ResultsBanner'),
+      bottomNavigationBar: _ResultActions(
+        state: state,
+        won: won,
+        winnerName: winnerName,
+        mode: replayMode,
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -223,8 +228,8 @@ class _ResultsScreenState extends State<ResultsScreen>
               child: ScaleTransition(
                 scale: _entryScale,
                 child: SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 12 : 20, vertical: 16),
                   child: Container(
                     decoration: BoxDecoration(
                       color: palette.background.withAlpha(245),
@@ -245,7 +250,8 @@ class _ResultsScreenState extends State<ResultsScreen>
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    padding: EdgeInsets.all(compact ? 12 : 18),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -262,27 +268,34 @@ class _ResultsScreenState extends State<ResultsScreen>
                                   : snapshot?.isTeam == true
                                       ? const Icon(Icons.groups_rounded,
                                           size: 56, color: goldColor)
-                                      : _WinnerPortrait(
-                                          preset: won
-                                              ? state.avatarPreset
-                                              : 12 + (winnerSeat ?? 0),
-                                          imagePath: won
-                                              ? state.avatarImagePath
-                                              : null,
-                                          name: won ? 'You' : winnerName,
-                                        ),
+                                      : SizedBox(
+                                          height: compact ? 76 : 110,
+                                          child: FittedBox(
+                                              child: _WinnerPortrait(
+                                            preset: won
+                                                ? state.avatarPreset
+                                                : 12 + (winnerSeat ?? 0),
+                                            imagePath: won
+                                                ? state.avatarImagePath
+                                                : null,
+                                            name: won ? 'You' : winnerName,
+                                          ))),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
 
                         // Result headline
                         _ResultHeadline(
                             won: won, winnerName: winnerName, state: state),
-                        const SizedBox(height: 18),
-
-                        // Rewards row
-                        _RewardsRow(state: state),
+                        const SizedBox(height: 12),
+                        if (!state.isSpectator) ...[
+                          _RewardsRow(state: state),
+                          if (state.lastMatchRewards != null)
+                            _MatchRecap(
+                                state: state,
+                                progress: state.lastMatchRewards!.progress),
+                        ],
                         if (won &&
                             LevelPlayAdService
                                 .instance.supportsRewardedAds) ...[
@@ -299,89 +312,6 @@ class _ResultsScreenState extends State<ResultsScreen>
                         if (snapshot != null)
                           _PlayerList(
                               snapshot: snapshot, myId: myId, state: state),
-
-                        const SizedBox(height: 18),
-
-                        // Action buttons
-                        if (state.isCupMatch)
-                          _ActionBtn(
-                            label: 'Cup bracket',
-                            colors: const [
-                              Color(0xFF43A047),
-                              Color(0xFF1B5E20)
-                            ],
-                            onTap: () => showSeason(context, state, cup: true),
-                          )
-                        else ...[
-                          if (!state.isSpectator &&
-                              snapshot?.status == 'finished') ...[
-                            _ActionBtn(
-                              label: 'Rematch',
-                              colors: const [
-                                Color(0xFFE67B16),
-                                Color(0xFFAC3A0E)
-                              ],
-                              onTap: () => state.tables.rematch(context),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          _ActionBtn(
-                            label: won ? 'Play Again' : 'Try Again',
-                            colors: [
-                              const Color(0xFF43A047),
-                              const Color(0xFF1B5E20)
-                            ],
-                            onTap: () {
-                              Navigator.of(context).popUntil((r) => r.isFirst);
-                              if (replayOffline) {
-                                state.startOfflineMatch(replayMode);
-                              } else {
-                                state.startQuickMatch(replayMode);
-                              }
-                            },
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        _ActionBtn(
-                          label: 'Back to Lobby',
-                          colors: [
-                            const Color(0xFF0288D1),
-                            const Color(0xFF01579B)
-                          ],
-                          onTap: () {
-                            Navigator.of(context)
-                                .pushNamedAndRemoveUntil('/home', (_) => false);
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        _ActionBtn(
-                          label: 'Share Result',
-                          colors: [
-                            const Color(0xFF8E24AA),
-                            const Color(0xFF4A148C)
-                          ],
-                          onTap: () async {
-                            SoundService.tap();
-                            final text = snapshot?.isDraw == true
-                                ? 'We tied in Quick Ludo! Play Ludo Cheer: https://play.google.com/store/apps/details?id=com.ludorush.game'
-                                : won && snapshot?.isTeam != true
-                                    ? 'I won a Ludo Cheer match with a ${state.rating} rating! Play Ludo Cheer: https://play.google.com/store/apps/details?id=com.ludorush.game'
-                                    : '$winnerName won our Ludo Cheer match. Play Ludo Cheer: https://play.google.com/store/apps/details?id=com.ludorush.game';
-                            final shared =
-                                await AppPlatformService.shareText(text);
-                            if (!context.mounted || shared) return;
-                            ScaffoldMessenger.of(context)
-                              ..clearSnackBars()
-                              ..showSnackBar(
-                                const SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  content: LocalizedText(
-                                    'Result copied. Paste it into any app to share.',
-                                  ),
-                                ),
-                              );
-                          },
-                        ),
                       ],
                     ),
                   ),
@@ -417,7 +347,7 @@ class _ResultsScreenState extends State<ResultsScreen>
           behavior: SnackBarBehavior.floating,
           content: LocalizedText(
             earned
-                ? '+${LevelPlayAdConfig.levelCompleteRewardPoints} points and +${LevelPlayAdConfig.levelCompleteRewardEnergy} energy added.'
+                ? '+${LevelPlayAdConfig.levelCompleteRewardPoints} coins and +${LevelPlayAdConfig.levelCompleteRewardEnergy} energy added.'
                 : 'Reward video is loading. Try again shortly.',
           ),
         ),
@@ -442,7 +372,7 @@ class _RewardedBonusButton extends StatelessWidget {
         ? 'Bonus claimed'
         : inFlight
             ? 'Loading video...'
-            : 'Watch video: +${LevelPlayAdConfig.levelCompleteRewardPoints} points +${LevelPlayAdConfig.levelCompleteRewardEnergy} energy';
+            : 'Watch video: +${LevelPlayAdConfig.levelCompleteRewardPoints} coins · +${LevelPlayAdConfig.levelCompleteRewardEnergy} energy';
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
@@ -506,8 +436,9 @@ class _WinnerPortrait extends StatelessWidget {
                         celebration: 1,
                         mood: AvatarMood.winner)),
                 const Positioned(
-                    top: -5,
-                    child: LocalizedText('👑', style: TextStyle(fontSize: 36))),
+                    top: -7,
+                    child: CustomPaint(
+                        size: Size(46, 32), painter: CheerCrownPainter())),
               ])));
 }
 
@@ -517,6 +448,22 @@ class _ResultHeadline extends StatelessWidget {
   final AppState state;
   const _ResultHeadline(
       {required this.won, required this.winnerName, required this.state});
+
+  String get _summary {
+    final game = state.lastSnapshot;
+    final decision = _quickDecision(game);
+    if (decision != null) return decision;
+    if (game?.isDraw == true) {
+      return 'Same number home and equal steps after five minutes.';
+    }
+    if (!won || game?.isTeam == true) return '$winnerName won the match';
+    if (state.currentMatchIsBot && game?.mode != AppState.snakesLaddersMode) {
+      return state.isCupMatch
+          ? 'Season Cup · ${state.matchDifficultyLabel}'
+          : 'Solo · ${state.matchDifficultyLabel} bot';
+    }
+    return 'You won the match!';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -543,7 +490,9 @@ class _ResultHeadline extends StatelessWidget {
                     ? (state.lastSnapshot?.isTeam == true
                         ? 'TEAM VICTORY!'
                         : 'VICTORY!')
-                    : 'BETTER LUCK NEXT TIME',
+                    : state.isSpectator
+                        ? 'MATCH OVER'
+                        : 'BETTER LUCK NEXT TIME',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
@@ -556,11 +505,7 @@ class _ResultHeadline extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         LocalizedText(
-          state.lastSnapshot?.isDraw == true
-              ? 'Same number home and equal steps after five minutes.'
-              : won && state.lastSnapshot?.isTeam != true
-                  ? '${state.displayName} wins the match!'
-                  : '$winnerName won the match',
+          _summary,
           style: TextStyle(color: Colors.white.withAlpha(180), fontSize: 13),
           textAlign: TextAlign.center,
         ),
@@ -570,104 +515,6 @@ class _ResultHeadline extends StatelessWidget {
 }
 
 // ── Rewards row ──────────────────────────────────────────────────────────────
-
-class _RewardsRow extends StatelessWidget {
-  final AppState state;
-  const _RewardsRow({required this.state});
-  @override
-  Widget build(BuildContext context) {
-    final reward = state.lastMatchRewards ??
-        (state.currentMatchIsBot || state.localMatchActive
-            ? const MatchRewards(coins: 0, rating: 0, practice: true)
-            : null);
-    String delta(int value) => value > 0 ? '+$value' : '$value';
-    return Container(
-      key: const ValueKey('match-reward-receipt'),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-          color: Colors.white.withAlpha(8),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: goldColor.withAlpha(60))),
-      child: Column(children: [
-        const LocalizedText('MATCH REWARDS',
-            style: TextStyle(
-                color: Colors.white70, fontSize: 11, letterSpacing: 1.8)),
-        const SizedBox(height: 12),
-        if (reward == null)
-          const LocalizedText('Rewards pending',
-              style: TextStyle(color: Colors.white70))
-        else ...[
-          Row(children: [
-            _RewardItem(
-                icon: Icons.monetization_on_rounded,
-                label: 'COINS',
-                value: delta(reward.coins),
-                color: goldColor),
-            _Divider(),
-            _RewardItem(
-                icon: Icons.emoji_events_rounded,
-                label: 'RATING',
-                value: delta(reward.rating),
-                color: reward.rating < 0 ? boardRed : boardGreen),
-          ]),
-          if (reward.practice)
-            const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: LocalizedText(
-                    'Practice match · no coins or rating changes',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white60, fontSize: 12))),
-        ],
-      ]),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 40, color: Colors.white12);
-}
-
-class _RewardItem extends StatelessWidget {
-  final IconData icon;
-  final String label, value;
-  final Color color;
-  const _RewardItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 4),
-          LocalizedText(value,
-              style: TextStyle(
-                color: color,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                shadows: [Shadow(color: color.withAlpha(120), blurRadius: 6)],
-              )),
-          LocalizedText(label,
-              style: const TextStyle(
-                color: Colors.white38,
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              )),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Player list ──────────────────────────────────────────────────────────────
 
 class _PlayerList extends StatelessWidget {
   final GameSnapshot snapshot;
@@ -768,86 +615,6 @@ class _PlayerList extends StatelessWidget {
     );
   }
 }
-
-// ── Action button ────────────────────────────────────────────────────────────
-
-class _ActionBtn extends StatefulWidget {
-  final String label;
-  final List<Color> colors;
-  final VoidCallback onTap;
-  const _ActionBtn(
-      {required this.label, required this.colors, required this.onTap});
-
-  @override
-  State<_ActionBtn> createState() => _ActionBtnState();
-}
-
-class _ActionBtnState extends State<_ActionBtn>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 100));
-    _scale = Tween<double>(begin: 1.0, end: 0.95)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeIn));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) {
-        _ctrl.reverse();
-        SoundService.tap();
-        widget.onTap();
-      },
-      onTapCancel: () => _ctrl.reverse(),
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: widget.colors,
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-            ),
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: widget.colors.first.withAlpha(80),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: LocalizedText(widget.label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.3,
-                shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
-              )),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Confetti painter ─────────────────────────────────────────────────────────
 
 /// Firework trails flank the winner without obscuring the score or controls.
 class _VictorySparks extends CustomPainter {

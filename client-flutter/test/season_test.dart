@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:ludo_rush/models/game_snapshot.dart';
 import 'package:ludo_rush/models/season_progress.dart';
 import 'package:ludo_rush/screens/home_screen.dart';
+import 'package:ludo_rush/screens/results_screen.dart';
 import 'package:ludo_rush/services/prefs_service.dart';
 import 'package:ludo_rush/services/soundtrack_service.dart';
 import 'package:ludo_rush/state/app_state.dart';
@@ -79,6 +80,13 @@ void main() {
         position(state);
         expect(state.lastSnapshot!.status, 'finished');
         expect(state.lastMatchRewards!.practice, isTrue);
+        final progress = state.lastMatchRewards!.progress;
+        expect(progress.stars, level == 'extreme' ? 0 : 1);
+        expect(progress.badges, switch (level) {
+          'medium' => ['First win'],
+          'hard' => <String>[],
+          _ => ['Giant slayer', 'Cup winner'],
+        });
         expect(
           state.season.finish(state.lastSnapshot!, 'a', cup: true),
           isFalse,
@@ -138,6 +146,48 @@ void main() {
       expect(SeasonProgress.load('malformed', DateTime.now()).round, 0);
     },
   );
+
+  testWidgets('small phone shows actual match gains and one-tap replay', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final state = AppState(PrefsService())..playerId = 'a';
+    addTearDown(state.dispose);
+    await state.startOfflineMatch('classic_2p');
+    for (int i = 0; i < 3; i++) {
+      position(state, capturing: true);
+    }
+    position(state);
+    final receipt = state.lastMatchRewards!.progress;
+    expect(receipt.captures, 3);
+    expect(receipt.stars, 2);
+    expect(receipt.badges, ['First win']);
+    expect(receipt.advanced.map((m) => m.count), [3, 1, 1]);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.dark(), home: const ResultsScreen()),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('+2 season stars'), findsOneWidget);
+    expect(find.text('First win'), findsOneWidget);
+    expect(find.text('Rematch').hitTestable(), findsOneWidget);
+    expect(find.text('Back to Lobby').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await state.startOfflineMatch('classic_2p');
+    expect(state.lastMatchRewards, isNull);
+    position(state);
+    final second = state.lastMatchRewards!.progress;
+    expect(second.stars, 1);
+    expect(second.badges, isEmpty);
+    expect(second.captures, 0);
+    expect(second.advanced.single.title, 'Win 2 matches');
+    expect(receipt.advanced[1].count, 1);
+    await tester.pump(const Duration(milliseconds: 1300));
+  });
 
   test(
     'league boundaries and three distinct tracks for every music selection',

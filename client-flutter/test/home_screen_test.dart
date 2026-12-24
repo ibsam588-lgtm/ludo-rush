@@ -47,7 +47,7 @@ void main() {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final state = AppState(PrefsService());
+        final state = AppState(PrefsService())..startChoiceSeen = true;
         await tester.pumpWidget(
           ChangeNotifierProvider.value(
             value: state,
@@ -77,6 +77,28 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'first launch keeps the guest and sign up choices separate from the lobby',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final state = AppState(PrefsService());
+      addTearDown(state.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: const MaterialApp(home: HomeScreen()),
+        ),
+      );
+      expect(find.text('Play as guest').hitTestable(), findsOneWidget);
+      expect(find.text('Sign up').hitTestable(), findsOneWidget);
+      expect(find.text('Quick Ludo'), findsNothing);
+      expect(find.text('Shop'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('profile soundtrack picker fits a compact phone', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 568));

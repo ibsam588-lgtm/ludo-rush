@@ -286,7 +286,7 @@ void main() {
   });
 
   testWidgets(
-      'rolling six with multiple legal gotis waits for the player capture choice',
+      'rolling six with multiple legal tokens waits for the player capture choice',
       (tester) async {
     final state = AppState(PrefsService())
       ..playerId = 'player_me'
@@ -343,9 +343,9 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Choose Goti'), findsOneWidget);
-    expect(find.text('Move Goti'), findsNothing);
-    await tester.tap(find.text('Choose Goti'));
+    expect(find.text('Choose a token'), findsOneWidget);
+    expect(find.text('Move token'), findsNothing);
+    await tester.tap(find.text('Choose a token'));
     await tester.pump(const Duration(seconds: 1));
     expect(
         state.lastSnapshot!.pieces
