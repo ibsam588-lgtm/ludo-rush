@@ -14,6 +14,7 @@ import '../widgets/profile_avatar.dart';
 import '../widgets/six_celebration.dart';
 import '../data/table_reactions.dart';
 import '../widgets/match_style.dart';
+import '../widgets/private_room_invite.dart';
 import '../models/match_moment.dart';
 import '../l10n/localized_text.dart';
 import '../l10n/ludo_strings.dart';
@@ -1699,6 +1700,14 @@ class _PlayerHeroBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = MatchStyle.of(context);
+    final code = state.privateInviteCode;
+    if (code != null &&
+        !state.localMatchActive &&
+        !state.isSpectator &&
+        !state.currentMatchIsBot &&
+        (snapshot == null || snapshot!.status == 'waiting')) {
+      return PrivateRoomInvite(code: code, beta: state.privateRoomsUseBeta);
+    }
     final playing = snapshot?.status == 'playing';
     final myTurn = playing && snapshot?.currentTurnSeat == mySeat;
     final active =
@@ -1762,9 +1771,8 @@ class _PlayerHeroBand extends StatelessWidget {
                                   color: Colors.white,
                                   fontSize: compact ? 18 : 22,
                                   fontWeight: FontWeight.w800))),
-                      if (state.privateInviteCode != null)
-                        _InviteCodeChip(
-                            code: state.privateInviteCode!, compact: true)
+                      if (code != null && !state.localMatchActive)
+                        _InviteCodeChip(code: code, compact: true)
                     ]),
                     const SizedBox(height: 5),
                     Row(children: [
@@ -2188,8 +2196,13 @@ class _OpponentChip extends StatelessWidget {
               ),
               border: Border.all(color: goldColor, width: 1.4),
             ),
-            child: ProfileAvatarView(
-                preset: 12 + seat.seat, mood: mood, celebration: celebration),
+            child: seat.isBot
+                ? const Icon(Icons.smart_toy_rounded, size: 18, color: bgDeep)
+                : ProfileAvatarView(
+                    preset: 12 + seat.seat,
+                    mood: mood,
+                    celebration: celebration,
+                  ),
           ),
           SizedBox(width: dense ? 4 : 6),
           Expanded(
@@ -2245,6 +2258,30 @@ class _OpponentChip extends StatelessWidget {
               ],
             ),
           ),
+          if (seat.isBot &&
+              state.localMatchActive &&
+              state.lastSnapshot?.mode != AppState.snakesLaddersMode &&
+              state.lastSnapshot?.seats.length == 2)
+            Container(
+              constraints: const BoxConstraints(maxWidth: 100),
+              margin: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: goldColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: LocalizedText(
+                  state.matchDifficultyLabel,
+                  style: const TextStyle(
+                    color: bgDeep,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

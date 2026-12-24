@@ -15,6 +15,7 @@ import '../services/purchase_service.dart';
 import '../services/app_platform_service.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/daily_reward_dialog.dart';
 import '../widgets/levelplay_banner.dart';
 import '../widgets/dice_widget.dart';
 import '../widgets/live_board_preview.dart';
@@ -318,15 +319,8 @@ class _ShopScreenState extends State<ShopScreen>
                                               var message =
                                                   '${product.title} selected.';
                                               if (product.dailyReward) {
-                                                final claimed = await state
-                                                    .claimDailyReward();
-                                                if (!context.mounted) return;
-                                                message = claimed
-                                                    ? 'Daily coins claimed. +${state.dailyRewardAmount} coins.'
-                                                    : (state.socialError
-                                                            .isNotEmpty
-                                                        ? state.socialError
-                                                        : 'Daily coins already claimed. Come back tomorrow.');
+                                                showDailyReward(context, state);
+                                                return;
                                               } else if (product
                                                   .requiresPurchase(state)) {
                                                 final productId =

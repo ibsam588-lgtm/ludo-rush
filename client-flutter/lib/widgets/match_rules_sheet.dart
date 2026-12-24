@@ -18,7 +18,11 @@ List<String> rulesForMode(String mode) => mode == 'snakes_ladders'
           'Quick online turns last 15 seconds; the board and winning rules are the same.',
       ];
 
-Future<bool> showMatchRules(BuildContext context, String mode) async =>
+Future<bool> showMatchRules(
+  BuildContext context,
+  String mode, {
+  Widget? matchOptions,
+}) async =>
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -36,6 +40,7 @@ Future<bool> showMatchRules(BuildContext context, String mode) async =>
                       : 'Ludo rules',
                   style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 16),
+              if (matchOptions != null) matchOptions,
               for (final rule in rulesForMode(mode))
                 Padding(
                     padding: const EdgeInsets.only(bottom: 12),

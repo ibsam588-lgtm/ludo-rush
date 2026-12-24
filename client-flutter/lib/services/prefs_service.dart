@@ -33,8 +33,21 @@ class PrefsService implements ReviewPromptStore {
     }
   }
 
-  String get displayName => _prefs?.getString('display_name') ?? 'Ludo Player';
+  static const guestName = 'Guest';
+  String get displayName => _prefs?.getString('display_name') ?? guestName;
   set displayName(String v) => _prefs?.setString('display_name', v);
+
+  // Earlier versions saved an avatar preset (including zero) on profile
+  // edits, but guest authentication only saved the generated display name.
+  bool get displayNameChosen =>
+      _prefs?.getBool('display_name_chosen') ??
+      (displayName.trim().isNotEmpty &&
+          displayName.trim() != guestName &&
+          ((_prefs?.containsKey('avatar_preset') ?? false) ||
+              age > 0 ||
+              countryCode != 'US' ||
+              avatarImagePath != null));
+  set displayNameChosen(bool v) => _prefs?.setBool('display_name_chosen', v);
 
   String get countryCode => _prefs?.getString('country_code') ?? 'US';
   set countryCode(String v) => _prefs?.setString('country_code', v);
@@ -160,6 +173,10 @@ class PrefsService implements ReviewPromptStore {
       _prefs?.getBool('active_room_spectator') ?? false;
   set activeRoomSpectator(bool v) =>
       _prefs?.setBool('active_room_spectator', v);
+
+  String? get dailyRewardOwner => _prefs?.getString('daily_reward_owner');
+  set dailyRewardOwner(String value) =>
+      _prefs?.setString('daily_reward_owner', value);
 
   String get lastDailyRewardDate =>
       _prefs?.getString('last_daily_reward_date') ?? '';

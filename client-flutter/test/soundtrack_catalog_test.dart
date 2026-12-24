@@ -1,15 +1,109 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ludo_rush/services/prefs_service.dart';
 import 'package:ludo_rush/services/soundtrack_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'iOS schedules one native loop and resumes it without replaying',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      const channel = MethodChannel('ludo_rush/soundtrack');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+      });
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      final service = SoundtrackService();
+      await service.select(SoundtrackCatalog.defaultId);
+      await service.resumeAfterLifecycle();
+      await service.select(SoundtrackCatalog.defaultId);
+      await service.setDucked(true);
+      await service.pauseForLifecycle();
+      await service.pauseForLifecycle();
+      await service.resumeAfterLifecycle();
+      await service.resumeAfterLifecycle();
+      await service.dispose();
+      expect(calls.map((c) => c.method), [
+        'volume',
+        'play',
+        'volume',
+        'pause',
+        'resume',
+        'stop',
+      ]);
+      expect(
+        calls[1].arguments['asset'],
+        'assets/audio/music-victory-spark.mp3',
+      );
+      expect(calls[2].arguments, .08);
+    },
+  );
+
+  test(
+    'duplicate foreground events and same-track taps preserve the position',
+    () async {
+      final audio = _FakeSoundtrackAudio();
+      final service = SoundtrackService(audio: audio);
+      await service.resumeAfterLifecycle();
+      expect(audio.playedAssets, isEmpty);
+      await service.select(SoundtrackCatalog.defaultId);
+      await service.setEnabled(true);
+      await service.select(SoundtrackCatalog.defaultId);
+      await service.resumeAfterLifecycle();
+      await service.pauseForLifecycle();
+      await service.pauseForLifecycle();
+      await service.resumeAfterLifecycle();
+      await service.resumeAfterLifecycle();
+      expect(audio.playedAssets, hasLength(1));
+      expect(audio.pauseCalls, 1);
+      expect(audio.resumeCalls, 1);
+      await service.dispose();
+    },
+  );
+
+  test(
+    'selections made while suspended wait until foreground and respect mute',
+    () async {
+      final audio = _FakeSoundtrackAudio();
+      final service = SoundtrackService(audio: audio);
+      await service.select(SoundtrackCatalog.defaultId);
+      await service.pauseForLifecycle();
+      await service.select(SoundtrackCatalog.diceParade);
+      expect(audio.playedAssets, hasLength(1));
+      await service.resumeAfterLifecycle();
+      expect(
+        audio.playedAssets.last,
+        SoundtrackCatalog.assets[SoundtrackCatalog.diceParade],
+      );
+      expect(audio.resumeCalls, 0);
+      await service.pauseForLifecycle();
+      await service.setEnabled(false);
+      await service.resumeAfterLifecycle();
+      expect(audio.playedAssets, hasLength(2));
+      expect(audio.stopCalls, 1);
+      await service.dispose();
+    },
+  );
+
   group('SoundtrackCatalog', () {
     test('contains six unique playable tracks', () {
       expect(SoundtrackCatalog.ids, hasLength(6));
       expect(SoundtrackCatalog.ids.toSet(), hasLength(6));
       expect(
-          SoundtrackCatalog.assets.keys.toSet(), SoundtrackCatalog.ids.toSet());
+        SoundtrackCatalog.assets.keys.toSet(),
+        SoundtrackCatalog.ids.toSet(),
+      );
       expect(SoundtrackCatalog.assets.values.toSet(), hasLength(6));
     });
 
@@ -55,39 +149,43 @@ void main() {
       );
     });
 
-    test('player applies volume, selection, lifecycle, and disposal safely',
-        () async {
-      final audio = _FakeSoundtrackAudio();
-      final service = SoundtrackService(audio: audio);
+    test(
+      'player applies volume, selection, lifecycle, and disposal safely',
+      () async {
+        final audio = _FakeSoundtrackAudio();
+        final service = SoundtrackService(audio: audio);
 
-      await service.configure(
-        track: SoundtrackCatalog.victorySpark,
-        enabled: true,
-      );
-      expect(audio.loopingCalls, 1);
-      expect(audio.volumes, [SoundtrackCatalog.defaultVolume]);
-      expect(audio.playedAssets, [
-        SoundtrackCatalog.assets[SoundtrackCatalog.victorySpark],
-      ]);
+        await service.configure(
+          track: SoundtrackCatalog.victorySpark,
+          enabled: true,
+        );
+        expect(audio.loopingCalls, 1);
+        expect(audio.volumes, [SoundtrackCatalog.defaultVolume]);
+        expect(audio.playedAssets, [
+          SoundtrackCatalog.assets[SoundtrackCatalog.victorySpark],
+        ]);
 
-      await service.select(SoundtrackCatalog.carnivalCrown);
-      await service.pauseForLifecycle();
-      await service.resumeAfterLifecycle();
-      await service.setEnabled(false);
+        await service.select(SoundtrackCatalog.carnivalCrown);
+        await service.pauseForLifecycle();
+        await service.resumeAfterLifecycle();
+        await service.setEnabled(false);
 
-      expect(audio.playedAssets.last,
-          SoundtrackCatalog.assets[SoundtrackCatalog.carnivalCrown]);
-      expect(audio.pauseCalls, 1);
-      expect(audio.resumeCalls, 1);
-      expect(audio.stopCalls, 1);
+        expect(
+          audio.playedAssets.last,
+          SoundtrackCatalog.assets[SoundtrackCatalog.carnivalCrown],
+        );
+        expect(audio.pauseCalls, 1);
+        expect(audio.resumeCalls, 1);
+        expect(audio.stopCalls, 1);
 
-      await service.dispose();
-      await service.dispose();
-      await service.select(SoundtrackCatalog.royalAdventure);
+        await service.dispose();
+        await service.dispose();
+        await service.select(SoundtrackCatalog.royalAdventure);
 
-      expect(audio.disposeCalls, 1);
-      expect(audio.playedAssets, hasLength(2));
-    });
+        expect(audio.disposeCalls, 1);
+        expect(audio.playedAssets, hasLength(2));
+      },
+    );
 
     test('a lifecycle pause waits for pending startup playback', () async {
       final audio = _FakeSoundtrackAudio();
@@ -109,7 +207,9 @@ void main() {
       final audio = _FakeSoundtrackAudio();
       final service = SoundtrackService(audio: audio);
       await service.configure(
-          track: SoundtrackCatalog.victorySpark, enabled: true);
+        track: SoundtrackCatalog.victorySpark,
+        enabled: true,
+      );
       await service.setDucked(true);
       await service.select(SoundtrackCatalog.carnivalCrown);
       expect(audio.volumes.last, 0.08);

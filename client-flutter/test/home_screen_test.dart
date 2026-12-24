@@ -41,30 +41,41 @@ void main() {
   });
 
   for (final size in const [Size(320, 568), Size(600, 1024)]) {
-    testWidgets('home screen fits ${size.width.toInt()}x${size.height.toInt()}',
-        (tester) async {
-      await tester.binding.setSurfaceSize(size);
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'home screen fits ${size.width.toInt()}x${size.height.toInt()}',
+      (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final state = AppState(PrefsService());
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: state,
-          child: const MaterialApp(home: HomeScreen()),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
+        final state = AppState(PrefsService());
+        await tester.pumpWidget(
+          ChangeNotifierProvider.value(
+            value: state,
+            child: const MaterialApp(home: HomeScreen()),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('2 Player'), findsOneWidget);
-      expect(find.text('4 Player'), findsOneWidget);
-      expect(find.text('Offline'), findsOneWidget);
-      if (size.height >= 700) {
-        expect(find.text('Solo play'), findsOneWidget);
-      }
-      expect(find.textContaining(RegExp('bot', caseSensitive: false)),
-          findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('2 Player'), findsOneWidget);
+        expect(find.text('4 Player'), findsOneWidget);
+        expect(find.text('Offline'), findsOneWidget);
+        expect(
+          tester
+              .getSize(
+                find
+                    .ancestor(
+                      of: find.text('Solo vs Bot'),
+                      matching: find.byType(GestureDetector),
+                    )
+                    .first,
+              )
+              .height,
+          greaterThanOrEqualTo(44),
+        );
+        expect(find.text('Solo vs Bot'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('profile soundtrack picker fits a compact phone', (tester) async {

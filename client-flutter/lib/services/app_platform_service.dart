@@ -85,7 +85,10 @@ class AppPlatformService {
     await _channel.invokeMethod<void>('requestInAppReview');
   }
 
-  static Future<bool> shareText(String text) async {
+  static Future<bool> shareText(
+    String text, {
+    bool copyOnFailure = true,
+  }) async {
     final value = text.trim();
     if (value.isEmpty) return false;
     try {
@@ -94,8 +97,10 @@ class AppPlatformService {
       });
       if (result == true) return true;
     } catch (_) {
-      // Web and unsupported platforms fall back to a copied result.
+      // A native share sheet may not be available.
     }
+    // Private invites should only reach the clipboard on an explicit copy.
+    if (!copyOnFailure) return false;
     try {
       await Clipboard.setData(ClipboardData(text: value));
     } catch (_) {

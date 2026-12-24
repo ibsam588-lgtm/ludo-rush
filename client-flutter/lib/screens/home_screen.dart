@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../data/profile_catalog.dart';
 import '../widgets/profile_avatar.dart';
+import '../widgets/private_room_invite.dart';
 import '../data/economy.dart';
 import '../state/app_state.dart';
 import '../services/levelplay_ad_service.dart';
@@ -16,6 +17,7 @@ import '../services/play_games_service.dart';
 import '../services/sound_service.dart';
 import '../services/soundtrack_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/daily_reward_dialog.dart';
 import '../widgets/levelplay_banner.dart';
 import '../widgets/live_board_preview.dart';
 import '../widgets/snakes_ladders_board.dart' show SnakesBoardThumbnail;
@@ -701,18 +703,7 @@ void _showRewardsEconomySheet(BuildContext context, AppState state) {
                             : 'Daily Claimed',
                         icon: Icons.card_giftcard_rounded,
                         color: boardGreen,
-                        onTap: () async {
-                          final claimed = await liveState.claimDailyReward();
-                          if (!sheetContext.mounted) return;
-                          _showFeatureSnack(
-                            sheetContext,
-                            claimed
-                                ? '+${liveState.dailyRewardAmount} coins claimed.'
-                                : (liveState.socialError.isNotEmpty
-                                    ? liveState.socialError
-                                    : 'Daily coins are already claimed.'),
-                          );
-                        },
+                        onTap: () => showDailyReward(sheetContext, liveState),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -929,7 +920,8 @@ Future<void> _showPrivateRoomSheet(
   BuildContext context,
   AppState state,
 ) async {
-  final codeController = TextEditingController();
+  var codeInput = '';
+  var codeError = false;
   var players = 2;
   final intent = await showModalBottomSheet<_PrivateRoomIntent>(
     context: context,
@@ -942,6 +934,20 @@ Future<void> _showPrivateRoomSheet(
         child: StatefulBuilder(
           builder: (context, setSheetState) {
             final mode = _privateModeForPlayers(players);
+            void enterRoom(String action) {
+              final code = privateRoomCode(codeInput);
+              if (code == null) {
+                setSheetState(() => codeError = true);
+                return;
+              }
+              SoundService.tap();
+              Navigator.pop(sheetContext, (
+                action: action,
+                mode: mode,
+                code: code,
+              ));
+            }
+
             return _HomeActionSheet(
               title: 'Private Room',
               child: Column(
@@ -949,7 +955,9 @@ Future<void> _showPrivateRoomSheet(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LocalizedText(
-                    'Create an invite code or join a friend. The table starts when all selected seats are filled.',
+                    state.privateRoomsUseBeta
+                        ? 'Share the code with friends on TestFlight to fill the table and start playing.'
+                        : 'Share the code with friends to fill the table and start playing.',
                     style: TextStyle(
                       color: Colors.white.withAlpha(220),
                       fontSize: 13,
@@ -988,16 +996,26 @@ Future<void> _showPrivateRoomSheet(
                   ),
                   const SizedBox(height: 10),
                   TextField(
-                    controller: codeController,
                     textCapitalization: TextCapitalization.characters,
-                    maxLength: 6,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    inputFormatters: const [PrivateRoomCodeFormatter()],
+                    onChanged: (value) {
+                      codeInput = value;
+                      if (codeError) setSheetState(() => codeError = false);
+                    },
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
                     ),
                     decoration: InputDecoration(
-                      counterText: '',
-                      hintText: LudoStringsScope.translate(context, 'Invite code'),
+                      hintText: LudoStringsScope.translate(
+                          context, 'Paste invite or enter code'),
+                      errorText: codeError
+                          ? LudoStringsScope.translate(
+                              context, 'Enter the full six-character code.')
+                          : null,
+                      errorStyle: const TextStyle(color: Color(0xFFFFBCB8)),
                       hintStyle: TextStyle(color: Colors.white.withAlpha(140)),
                       filled: true,
                       fillColor: const Color(0x88250631),
@@ -1022,19 +1040,7 @@ Future<void> _showPrivateRoomSheet(
                           label: 'Join Code',
                           icon: Icons.login_rounded,
                           color: boardBlue,
-                          onTap: () {
-                            final code = codeController.text.trim();
-                            if (code.isEmpty) {
-                              _showHomeSnack(context, 'Enter an invite code.');
-                              return;
-                            }
-                            SoundService.tap();
-                            Navigator.pop(sheetContext, (
-                              action: 'join',
-                              mode: mode,
-                              code: code,
-                            ));
-                          },
+                          onTap: () => enterRoom('join'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1060,19 +1066,7 @@ Future<void> _showPrivateRoomSheet(
                     label: 'Watch Code',
                     icon: Icons.visibility_rounded,
                     color: boardGreen,
-                    onTap: () {
-                      final code = codeController.text.trim();
-                      if (code.isEmpty) {
-                        _showHomeSnack(context, 'Enter an invite code.');
-                        return;
-                      }
-                      SoundService.tap();
-                      Navigator.pop(sheetContext, (
-                        action: 'watch',
-                        mode: mode,
-                        code: code,
-                      ));
-                    },
+                    onTap: () => enterRoom('watch'),
                   ),
                 ],
               ),
@@ -1082,7 +1076,6 @@ Future<void> _showPrivateRoomSheet(
       );
     },
   );
-  codeController.dispose();
   if (intent == null) return;
   switch (intent.action) {
     case 'create':
@@ -1140,15 +1133,22 @@ class _HomeActionSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                LocalizedText(
-                  title,
-                  style: TextStyle(
-                    color: goldColor,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w900,
+                Expanded(
+                  child: FittedBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    fit: BoxFit.scaleDown,
+                    child: LocalizedText(
+                      title,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: goldColor,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: const Icon(Icons.close_rounded,
@@ -1890,7 +1890,7 @@ class _StartChoiceOverlay extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _ProfileButton(
-                            label: 'Start playing',
+                            label: 'Play as guest',
                             icon: Icons.play_arrow_rounded,
                             palette: palette,
                             filled: true,
@@ -2441,8 +2441,10 @@ class _TopHud extends StatelessWidget {
                         Row(
                           children: [
                             Flexible(
-                              child: LocalizedText(
-                                _cleanName(state.displayName),
+                              child: Text(
+                                state.isGuest
+                                    ? LudoStringsScope.translate(context, 'Guest')
+                                    : state.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -2459,9 +2461,11 @@ class _TopHud extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            _CountryMiniBadge(
-                                code: state.countryCode, palette: palette),
+                            if (MediaQuery.sizeOf(context).width >= 370) ...[
+                              const SizedBox(width: 4),
+                              _CountryMiniBadge(
+                                  code: state.countryCode, palette: palette),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 5),
@@ -2528,8 +2532,6 @@ class _TopHud extends StatelessWidget {
 
   static String _fmt(int n) =>
       n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}K' : '$n';
-  static String _cleanName(String s) =>
-      s.trim().isEmpty || s == 'Ludo Player' ? 'Ibsam' : s.trim();
 }
 
 class _AvatarBadge extends StatelessWidget {
@@ -2703,7 +2705,7 @@ Future<void> _showProfileEditor(
   VoidCallback? onSaved,
 }) async {
   final nameController =
-      TextEditingController(text: _TopHud._cleanName(state.displayName));
+      TextEditingController(text: state.isGuest ? '' : state.displayName);
   final ageController =
       TextEditingController(text: state.age > 0 ? state.age.toString() : '');
   var selectedCountry = state.countryCode;
@@ -3121,7 +3123,7 @@ Future<void> _showProfileEditor(
                           final url = Uri(
                             scheme: 'mailto',
                             path: 'labscorsair@gmail.com',
-                            query: 'subject=${Uri.encodeComponent('Ludo Cheer ad report')}',
+                            query: 'subject=${Uri.encodeComponent("Ludo Cheer ad report")}',
                           );
                           if (!await AppPlatformService.openUrl(url.toString()) && context.mounted) {
                             _showHomeSnack(context, 'Report the ad to labscorsair@gmail.com.');
@@ -3700,32 +3702,7 @@ class _RewardStrip extends StatelessWidget {
                     art: _RewardArt.gift,
                     start: const Color(0xFFE93836),
                     end: const Color(0xFFFFB21C),
-                    onTap: () async {
-                      final adService = LevelPlayAdService.instance;
-                      if (adService.supportsRewardedAds) {
-                        final earned = await adService.showRewarded(
-                          placementName: 'DailyGift',
-                        );
-                        if (!context.mounted) return;
-                        if (adService.isConfigured && !earned) {
-                          _showHomeSnack(
-                            context,
-                            'Bonus ad is loading. Try again soon.',
-                          );
-                          return;
-                        }
-                      }
-                      final claimed = await state.claimDailyReward();
-                      if (!context.mounted) return;
-                      _showHomeSnack(
-                        context,
-                        claimed
-                            ? 'Daily points claimed. +${state.dailyRewardAmount} coins.'
-                            : (state.socialError.isNotEmpty
-                                ? state.socialError
-                                : 'Daily points already claimed. Come back tomorrow.'),
-                      );
-                    },
+                    onTap: () => showDailyReward(context, state),
                   ),
                 ),
                 SizedBox(width: gap),
@@ -4223,8 +4200,11 @@ class _LobbyStage extends StatelessWidget {
             idealBoardHeight + baseBigHeight + rowGap + baseSmallHeight;
         final available = math.max(0.0, box.maxHeight - rowGap - bottomGap);
         final scale = math.min(1.0, available / math.max(1.0, needed - rowGap));
-        final bigHeight = baseBigHeight * scale;
-        final smallHeight = baseSmallHeight * scale;
+        // Keep both rows tappable when the banner and safe area leave less
+        // height. Shrink the board preview before shrinking the buttons.
+        final minimum = math.min(48.0, available / 2);
+        final bigHeight = math.max(minimum, baseBigHeight * scale);
+        final smallHeight = math.max(minimum, baseSmallHeight * scale);
         final boardHeight = math.max(
           0.0,
           box.maxHeight - bigHeight - smallHeight - rowGap - bottomGap,
@@ -4293,7 +4273,7 @@ class _LobbyStage extends StatelessWidget {
                         pulse: pulse,
                         label: 'Private',
                         headline: '',
-                        subtitle: 'Code',
+                        subtitle: 'Room code',
                         start: const Color(0xFF8C35FF),
                         end: const Color(0xFF5010A8),
                         art: _ModeArt.private,
@@ -4324,7 +4304,7 @@ class _LobbyStage extends StatelessWidget {
                         pulse: pulse,
                         label: 'Offline',
                         headline: '',
-                        subtitle: 'Solo play',
+                        subtitle: 'Solo vs Bot',
                         start: const Color(0xFFFFC22D),
                         end: const Color(0xFFE47B00),
                         art: _ModeArt.quick,
@@ -4452,7 +4432,7 @@ class _HomeTabStage extends StatelessWidget {
         unawaited(_leaveClub(context));
         return;
       case 'Daily':
-        unawaited(_claimDailyFromRewards(context));
+        showDailyReward(context, state);
         return;
       case 'Open Chest':
         unawaited(_showChestOpenSheet(context, state));
@@ -4467,19 +4447,6 @@ class _HomeTabStage extends StatelessWidget {
     final message = await state.leaveClub();
     if (!context.mounted) return;
     _showFeatureSnack(context, message);
-  }
-
-  Future<void> _claimDailyFromRewards(BuildContext context) async {
-    final claimed = await state.claimDailyReward();
-    if (!context.mounted) return;
-    _showFeatureSnack(
-      context,
-      claimed
-          ? '+${state.dailyRewardAmount} daily coins claimed.'
-          : (state.socialError.isNotEmpty
-              ? state.socialError
-              : 'Daily coins are already claimed.'),
-    );
   }
 
   void _showClubProgressSheet(BuildContext context, AppState state) {
@@ -5859,6 +5826,8 @@ class _ModeTileState extends State<_ModeTile>
                 final designHeight = widget.large ? 94.0 : 66.0;
                 final density =
                     (box.maxHeight / designHeight).clamp(0.66, 1.0).toDouble();
+                final inlineIcon = widget.art == _ModeArt.quick ||
+                    widget.art == _ModeArt.private;
                 final showSubtitle =
                     widget.subtitle.isNotEmpty && box.maxHeight >= 58;
                 return Container(
@@ -5914,7 +5883,12 @@ class _ModeTileState extends State<_ModeTile>
                             child: CustomPaint(
                                 painter:
                                     _ModePatternPainter(widget.palette.dark))),
-                        if (widget.imageAsset == null)
+                        if (inlineIcon)
+                          Positioned.fill(
+                            child: _RoomModeLabel(tile: widget),
+                          )
+                        else if (widget.imageAsset == null &&
+                            (!widget.large || box.maxHeight >= 60))
                           Positioned(
                             left: (widget.large ? 18 : 10) * density,
                             top: (widget.large ? 13 : 8) * density,
@@ -5925,7 +5899,7 @@ class _ModeTileState extends State<_ModeTile>
                               large: widget.large,
                             ),
                           ),
-                        if (widget.headline.isNotEmpty)
+                        if (widget.headline.isNotEmpty && box.maxHeight >= 60)
                           Positioned(
                             right: (widget.large ? 15 : 10) * density,
                             top: (widget.large ? 8 : 9) * density,
@@ -5949,56 +5923,57 @@ class _ModeTileState extends State<_ModeTile>
                               ),
                             ),
                           ),
-                        Positioned(
-                          left: (widget.large ? 22 : 8) * density,
-                          right: (widget.large ? 86 : 8) * density,
-                          bottom: (widget.large ? 10 : 6) * density,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: widget.large
-                                ? CrossAxisAlignment.start
-                                : CrossAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: double.infinity,
-                                child: widget.large
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.centerLeft,
-                                        child: _ModeLabelText(
-                                          widget.label,
-                                          large: true,
+                        if (!inlineIcon)
+                          Positioned(
+                            left: (widget.large ? 22 : 8) * density,
+                            right: (widget.large && box.maxHeight >= 60 ? 86 : 8) * density,
+                            bottom: (widget.large ? 10 : 6) * density,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: widget.large
+                                  ? CrossAxisAlignment.start
+                                  : CrossAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: widget.large
+                                      ? FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: _ModeLabelText(
+                                            widget.label,
+                                            large: true,
+                                          ),
+                                        )
+                                      : FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: _ModeLabelText(widget.label),
                                         ),
-                                      )
-                                    : FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: _ModeLabelText(widget.label),
-                                      ),
-                              ),
-                              if (showSubtitle) ...[
-                                SizedBox(height: 3 * density),
-                                LocalizedText(
-                                  widget.subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: widget.large
-                                      ? TextAlign.left
-                                      : TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.white.withAlpha(210),
-                                    fontSize:
-                                        (widget.large ? 12 : 11) * density,
-                                    fontWeight: FontWeight.w800,
-                                    shadows: const [
-                                      Shadow(
-                                          color: Colors.black54, blurRadius: 3)
-                                    ],
-                                  ),
                                 ),
+                                if (showSubtitle) ...[
+                                  SizedBox(height: 3 * density),
+                                  LocalizedText(
+                                    widget.subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: widget.large
+                                        ? TextAlign.left
+                                        : TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white.withAlpha(210),
+                                      fontSize:
+                                          (widget.large ? 12 : 11) * density,
+                                      fontWeight: FontWeight.w800,
+                                      shadows: const [
+                                        Shadow(
+                                            color: Colors.black54, blurRadius: 3)
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -6007,6 +5982,54 @@ class _ModeTileState extends State<_ModeTile>
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+// Fit the icon and both lines as one unit so neither label covers the art
+// on short phones or when a translated label needs more room.
+class _RoomModeLabel extends StatelessWidget {
+  const _RoomModeLabel({required this.tile});
+  final _ModeTile tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = tile.art == _ModeArt.quick ? bgDeep : Colors.white;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 30,
+              child: _ModeGlyph(art: tile.art, large: false),
+            ),
+            const SizedBox(width: 6),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LocalizedText(
+                  tile.label,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                LocalizedText(
+                  tile.subtitle,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -6070,7 +6093,7 @@ class _ModeGlyph extends StatelessWidget {
     }
 
     final icon =
-        art == _ModeArt.private ? Icons.lock_rounded : Icons.bolt_rounded;
+        art == _ModeArt.private ? Icons.lock_rounded : Icons.smart_toy_rounded;
     final accent = art == _ModeArt.private
         ? const Color(0xFFFFC42D)
         : const Color(0xFFFFD426);

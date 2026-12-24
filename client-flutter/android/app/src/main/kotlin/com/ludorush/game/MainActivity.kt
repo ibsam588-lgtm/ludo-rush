@@ -145,7 +145,7 @@ class MainActivity : FlutterActivity() {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)
             }
-            startActivity(Intent.createChooser(sendIntent, "Share Ludo Cheer result"))
+            startActivity(Intent.createChooser(sendIntent, null))
             true
         } catch (_: RuntimeException) {
             false
