@@ -5,9 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../data/profile_catalog.dart';
+import '../data/token_style.dart';
 import '../data/economy.dart';
+import '../widgets/bot_difficulty_picker.dart';
 import '../widgets/match_rules_sheet.dart';
 import '../models/game_snapshot.dart';
+import '../models/season_progress.dart';
+import '../widgets/play_lesson.dart';
 import '../models/match_rewards.dart';
 import '../models/match_history_entry.dart';
 import '../services/app_platform_service.dart';
@@ -19,6 +23,18 @@ import '../services/sound_service.dart';
 import '../services/soundtrack_service.dart';
 import '../services/websocket_service.dart';
 import '../services/voice_chat_service.dart';
+import '../widgets/table_invites.dart';
+
+class _MusicObserver extends NavigatorObserver {
+  _MusicObserver(this.onPage);
+  final ValueChanged<String?> onPage;
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    if (topRoute is PageRoute) onPage(topRoute.settings.name);
+  }
+}
+
+enum DailyRewardResult { claimed, alreadyClaimed, unavailable }
 
 class SocialPlayer {
   final String id;
@@ -133,6 +149,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, dynamic>? _storeAccountContext;
   Future<String?>? _storeAccountFuture;
   static const String snakesLaddersMode = 'snakes_ladders';
+  static const String quickLudoMode = GameSnapshot.quickMode;
+  static const String teamLudoMode = GameSnapshot.teamMode;
 
   @visibleForTesting
   static bool shouldForceUpdate({
@@ -188,20 +206,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   static const Map<String, String> _premiumBoardPrices = {
     'neon': '1.99 USD',
   };
-  static const List<String> _matchedNames = [
-    'Maya',
-    'Leo',
-    'Ava',
-    'Noah',
-    'Zara',
-    'Omar',
-    'Mia',
-    'Ethan',
-    'Nina',
-    'Arjun',
-    'Sara',
-    'Daniel',
-  ];
 
   final PrefsService _prefs;
   late final ReviewPromptPolicy _reviewPromptPolicy = ReviewPromptPolicy(
@@ -217,11 +221,36 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     });
   final SoundtrackService _soundtrack = SoundtrackService();
+  String? _musicPage;
+  late final NavigatorObserver musicObserver = _MusicObserver((name) {
+    if (_disposed) return;
+    _musicPage = name;
+    unawaited(_soundtrack.configure(track: activeTrack, enabled: musicEnabled));
+  });
+  String get activeTrack => SoundtrackCatalog.forPage(soundtrackId, _musicPage,
+      won: lastSnapshot?.didWin(playerId) ?? false);
 
   // Identity
   String? playerId;
   String? authToken;
-  String displayName = 'Ludo Player';
+  String _displayName = PrefsService.guestName;
+  bool _displayNameChosen = false;
+
+  static bool _legacyGuestName(String name) =>
+      name == 'Ludo Player' || name == 'Ibsam';
+
+  String get displayName => _displayName;
+  set displayName(String value) {
+    final name = value.trim();
+    _displayName =
+        name.isEmpty || (!_displayNameChosen && _legacyGuestName(name))
+            ? PrefsService.guestName
+            : name;
+  }
+
+  bool get isGuest =>
+      !_displayNameChosen && displayName == PrefsService.guestName;
+
   String countryCode = 'US';
   int avatarPreset = 0;
   bool _rulesOpen = false;
@@ -238,6 +267,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String ludoBoardTheme = 'carnival';
   String snakesBoardTheme = 'carnival';
   String diceSkin = 'classic';
+  TokenStyle tokenStyle = TokenStyle.classic;
   bool autoRollEnabled = false;
   String soundtrackId = SoundtrackCatalog.defaultId;
   bool musicEnabled = true;
@@ -249,7 +279,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   // Defaults to seen for lightweight tests that construct AppState without
   // init(); real installs load the persisted first-match flag in init().
   bool gameTutorialSeen = true;
+  bool snakesTutorialSeen = true;
   String lastDailyRewardDate = '';
+  String? _dailyRewardOwner;
+  Future<DailyRewardResult>? _pendingDailyReward;
+  Timer? _rewardReset;
+  int _rewardRevision = 0;
   bool startChoiceSeen = false;
   bool socialLoading = false;
   String socialError = '';
@@ -276,6 +311,66 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   SocketConnectionPhase roomConnectionPhase = SocketConnectionPhase.idle;
   String pendingMatchMode = 'classic_2p';
   String? privateInviteCode;
+  bool get privateRoomsUseBeta => _backendUrl == _sandboxBackendUrl;
+  late final TableInvites tables = TableInvites(this);
+  Map<String, String> friendPresence = const {};
+
+  void updateFriendPresence(Map<String, String> latest) {
+    if (_disposed || mapEquals(friendPresence, latest)) return;
+    friendPresence = latest;
+    notifyListeners();
+  }
+
+  Future<Map<String, dynamic>> tableRequest(
+    String path,
+    Map<String, dynamic> data,
+  ) =>
+      _requestJson('POST', '/api/v1/social/$path', body: data);
+
+  bool get canJoinTable =>
+      !_disposed &&
+      !connecting &&
+      (lastSnapshot == null || lastSnapshot?.status == 'finished') &&
+      !forceUpdateRequired;
+
+  void replayBotTable() {
+    final previous = lastSnapshot;
+    if (!canJoinTable ||
+        previous == null ||
+        isCupMatch ||
+        isSpectator ||
+        !currentMatchIsBot) return;
+    pendingMatchMode = previous.mode;
+    _resetLiveMatch();
+    _startLocalBotMatch(previous.mode,
+        reason: 'Rematch ready. Roll when it is your turn.');
+    clearTransientUi();
+    navigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/game',
+      (route) => const {'/', '/home'}.contains(route.settings.name),
+    );
+  }
+
+  void openReservedTable(Map<String, dynamic> result) {
+    if (!canJoinTable || result['status'] != 'matched') return;
+    final socket = result['socketUrl'] as String?;
+    final mode = result['mode'] as String?;
+    if (socket == null || mode == null || !socket.startsWith('/api/v1/rooms/'))
+      return;
+    markStartChoiceSeen();
+    pendingMatchMode = mode;
+    fallbackBotStarted = false;
+    currentMatchIsBot = false;
+    _resetLiveMatch();
+    connecting = true;
+    _connectWs(socket, reserved: true);
+    clearTransientUi();
+    navigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/game',
+      (route) => const {'/', '/home'}.contains(route.settings.name),
+    );
+  }
+
   bool fallbackBotStarted = false;
   bool backendOnline = false;
   bool updateCheckInProgress = false;
@@ -314,6 +409,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       !_disposed && connecting && generation == _matchGeneration;
   final math.Random _rng;
   Timer? _localBotTimer;
+  Timer? _quickMatchTimer;
   Timer? _matchmakingTimer;
   Timer? _autoRollTimer;
   Timer? _autoMoveTimer;
@@ -327,6 +423,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   int lastRollSequence = 0;
   bool _matchResultTracked = false;
   MatchRewards? lastMatchRewards;
+  SeasonCheckpoint? _seasonAtStart;
 
   // Navigation
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -387,7 +484,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     playerId = _prefs.playerId;
     authToken = _prefs.authToken;
+    _displayNameChosen = _prefs.displayNameChosen;
     displayName = _prefs.displayName;
+    if (displayName != _prefs.displayName) _prefs.displayName = displayName;
     countryCode = _prefs.countryCode;
     avatarPreset =
         _prefs.avatarPreset.clamp(0, profileAvatarCatalog.length - 1);
@@ -404,6 +503,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     ludoBoardTheme = _normalizeLudoBoardTheme(_prefs.ludoBoardTheme);
     snakesBoardTheme = _normalizeSnakesBoardTheme(_prefs.snakesBoardTheme);
     diceSkin = _normalizeDiceSkin(_prefs.diceSkin);
+    tokenStyle = TokenStyle.fromPreference(_prefs.tokenStyle);
     autoRollEnabled = _prefs.autoRollEnabled;
     final storedSoundtrackId = _prefs.soundtrackId;
     soundtrackId = SoundtrackCatalog.normalize(storedSoundtrackId);
@@ -417,6 +517,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     highContrastEnabled = _prefs.highContrastEnabled;
     largeTextEnabled = _prefs.largeTextEnabled;
     gameTutorialSeen = _prefs.gameTutorialSeen;
+    snakesTutorialSeen = _prefs.snakesTutorialSeen;
     try {
       final history = jsonDecode(_prefs.matchHistoryJson) as List<dynamic>;
       matchHistory = history
@@ -445,9 +546,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _prefs.diceSkin = diceSkin;
     }
     lastDailyRewardDate = _prefs.lastDailyRewardDate;
+    _dailyRewardOwner = _prefs.dailyRewardOwner;
+    _lastStreakDay = _prefs.streakDay.clamp(1, 7);
+    _notifyAtDailyReset();
     startChoiceSeen = _prefs.startChoiceSeen;
     unawaited(_soundtrack.configure(
-      track: soundtrackId,
+      track: activeTrack,
       enabled: musicEnabled,
     ));
 
@@ -460,6 +564,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (updateCheckComplete && !forceUpdateRequired) {
       _ensurePlayerIdentity();
       unawaited(_initializeOnlineIdentity());
+      tables.start();
     }
     _healthCheck();
   }
@@ -475,7 +580,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    tables.dispose();
+    _rewardReset?.cancel();
     _matchGeneration++;
+    _quickMatchTimer?.cancel();
+    _quickMatchTimer = null;
     _resultsTimer?.cancel();
     _matchmakingClient.close();
     if (_lifecycleObserverRegistered) {
@@ -498,6 +607,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    tables.lifecycle(state);
     if (state == AppLifecycleState.resumed) {
       unawaited(_soundtrack.resumeAfterLifecycle());
       return;
@@ -586,7 +696,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       minimumRequiredBuildNumber = minimum;
       latestAvailableBuildNumber = latest;
       latestAvailableVersionName = latestVersion;
-      forceUpdateUrl = updateUrl.isEmpty ? AppPlatformService.storeListing : updateUrl;
+      forceUpdateUrl =
+          updateUrl.isEmpty ? AppPlatformService.storeListing : updateUrl;
       if (message.isNotEmpty) forceUpdateMessage = message;
       forceUpdateRequired = shouldForceUpdate(
         forceEnabled: forceEnabled,
@@ -603,7 +714,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         final published = await publicVersion;
         final requiredVersion = published ?? previouslyRequiredVersion;
         if (requiredVersion != null &&
-            AppStoreReleaseService.isNewer(requiredVersion, installedVersionName)) {
+            AppStoreReleaseService.isNewer(
+                requiredVersion, installedVersionName)) {
           forceUpdateByStoreVersion = true;
           forceUpdateRequired = true;
           latestAvailableVersionName = requiredVersion;
@@ -674,7 +786,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
             Uri.parse('$_backendUrl/api/v1/auth/guest'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
-              'displayName': _humanDisplayName,
+              'displayName': displayName,
               'region': matchmakingRegion,
               'countryCode': countryCode,
               'avatarKey': 'preset_$avatarPreset',
@@ -792,7 +904,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _ws.send({
         'type': 'reaction',
         'playerId': playerId,
-        'displayName': _humanDisplayName,
+        'displayName': displayName,
         'text': clean,
         'isEmoji': isEmoji,
       });
@@ -829,6 +941,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _trackResignedMatch() {
     if (_matchResultTracked) return;
     _matchResultTracked = true;
+    if (isCupMatch && season.quarter == _cupQuarter) {
+      season.eliminated = true;
+      _saveSeason();
+    }
     final economyEligible = !localMatchActive && !currentMatchIsBot;
     gamesPlayed++;
     if (economyEligible) {
@@ -849,6 +965,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> startQuickMatch(String mode) async {
     if (_disposed || connecting || !await _confirmRules(mode) || _disposed)
       return;
+    _startOnlineSearch(mode);
+  }
+
+  void _startOnlineSearch(String mode) {
     markStartChoiceSeen();
     _ensurePlayerIdentity();
     pendingMatchMode = mode;
@@ -882,7 +1002,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       '/api/v1/matchmaking/quick',
       {
         'playerId': playerId,
-        'displayName': _humanDisplayName,
+        'displayName': displayName,
         'mode': mode,
         'region': matchmakingRegion,
       },
@@ -914,6 +1034,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void startGuestMatch([String mode = 'classic_2p']) {
+    if (isGuest) {
+      _prefs.displayName = displayName;
+      _ws.displayName = displayName;
+    }
     markStartChoiceSeen();
     startQuickMatch(mode);
   }
@@ -935,18 +1059,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         safeToPrompt: safeToPrompt,
       );
 
-  bool get shouldShowStartChoice {
-    final defaultName =
-        displayName.trim().isEmpty || displayName.trim() == 'Ludo Player';
-    return !startChoiceSeen &&
-        playerId == null &&
-        gamesPlayed == 0 &&
-        defaultName;
-  }
+  // A fresh installation can already have an auto-created player ID.
+  bool get shouldShowStartChoice =>
+      !startChoiceSeen && gamesPlayed == 0 && isGuest;
 
   Future<void> startBotMatch(String mode) async {
-    if (_disposed || connecting || !await _confirmRules(mode) || _disposed)
+    if (_disposed ||
+        connecting ||
+        !await _confirmRules(mode, offline: true) ||
+        _disposed) {
       return;
+    }
     pendingMatchMode = mode;
     fallbackBotStarted = false;
     currentMatchIsBot = true;
@@ -962,9 +1085,92 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  SeasonProgress? _season;
+  String _seasonOwner = '';
+  String? _cupOpponent;
+  String? _cupDifficulty;
+  int? _cupQuarter;
+  bool get isCupMatch => _cupOpponent != null;
+  String get activeDifficulty => _cupDifficulty ?? matchDifficulty;
+  RankedLeague get league => RankedLeague.forRating(rating);
+
+  SeasonProgress get season {
+    final now = DateTime.now().toUtc();
+    if (_season == null || _seasonOwner != _rewardAccount) {
+      _seasonOwner = _rewardAccount;
+      _season = SeasonProgress.load(_prefs.readProgress(_seasonOwner), now);
+    } else if (_season!.day != SeasonProgress.utcDay(now)) {
+      _season = SeasonProgress.load(_season!.encode(), now);
+    }
+    return _season!;
+  }
+
+  void _saveSeason() => _prefs.saveProgress(_seasonOwner, _season!.encode());
+
+  void _recordCapture(GameSnapshot before, GameSnapshot after) {
+    final seat = mySeat;
+    if (isSpectator || seat == null) return;
+    _seasonAtStart ??= SeasonCheckpoint(season, wins);
+    if (season.recordCapture(before, after, seat)) {
+      _saveSeason();
+    }
+  }
+
+  void restartCup() {
+    if (!season.cupOver || localMatchActive) return;
+    season.restartCup();
+    _saveSeason();
+    notifyListeners();
+  }
+
+  Future<void> startCupRound() async {
+    if (_disposed || connecting || localMatchActive || season.cupOver) return;
+    const mode = 'classic_2p';
+    if (!await _confirmRules(mode, cup: true) || _disposed) return;
+    _ensurePlayerIdentity();
+    final progress = season;
+    if (progress.cupOver || connecting || localMatchActive) return;
+    markStartChoiceSeen();
+    pendingMatchMode = mode;
+    currentMatchIsBot = true;
+    _resetLiveMatch();
+    _cupOpponent = progress.opponent;
+    _cupDifficulty = progress.cupLevel;
+    _cupQuarter = progress.quarter;
+    _startLocalBotMatch(mode,
+        reason:
+            '${SeasonProgress.rounds[progress.round]} against $_cupOpponent');
+    navigatorKey.currentState?.pushNamedAndRemoveUntil(
+        '/game', (route) => const {'/', '/home'}.contains(route.settings.name));
+  }
+
+  Future<void> startSpecialMatch(String mode) async {
+    assert(mode == quickLudoMode || mode == teamLudoMode);
+    var online = false;
+    if (_disposed ||
+        connecting ||
+        !await _confirmRules(mode,
+            offline: true, onOnline: (value) => online = value) ||
+        _disposed ||
+        connecting) return;
+    if (online) {
+      _startOnlineSearch(mode);
+    } else {
+      _playOffline(mode);
+    }
+  }
+
   Future<void> startOfflineMatch(String mode) async {
-    if (_disposed || connecting || !await _confirmRules(mode) || _disposed)
+    if (_disposed ||
+        connecting ||
+        !await _confirmRules(mode, offline: true) ||
+        _disposed) {
       return;
+    }
+    _playOffline(mode);
+  }
+
+  void _playOffline(String mode) {
     markStartChoiceSeen();
     pendingMatchMode = mode;
     fallbackBotStarted = true;
@@ -1014,7 +1220,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       '/api/v1/rooms/private',
       {
         'playerId': playerId,
-        'displayName': _humanDisplayName,
+        'displayName': displayName,
         'mode': mode,
         'region': matchmakingRegion,
       },
@@ -1046,14 +1252,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  Future<void> joinPrivateRoom(String code) async {
+  Future<void> joinPrivateRoom(String code) =>
+      _joinPrivateRoom(code, fromLink: false);
+
+  Future<void> joinRoomLink(String code) =>
+      _joinPrivateRoom(code, fromLink: true);
+
+  Future<void> _joinPrivateRoom(String code, {required bool fromLink}) async {
     if (_disposed || connecting) return;
     final cleanCode = code.trim().toUpperCase();
     if (cleanCode.isEmpty) {
       _setStatus('Enter a private room code.');
       return;
     }
-    if (!await _confirmRules('classic_2p') || _disposed) return;
+    if (!canJoinTable) return;
     markStartChoiceSeen();
     _ensurePlayerIdentity();
     fallbackBotStarted = false;
@@ -1074,11 +1286,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
               'Online sign-in is unavailable. Try again when connected.');
           return;
         }
-        _sendJoinPrivateRoom(cleanCode);
+        _sendJoinPrivateRoom(cleanCode, fromLink: fromLink);
       });
       return;
     }
-    _sendJoinPrivateRoom(cleanCode);
+    _sendJoinPrivateRoom(cleanCode, fromLink: fromLink);
   }
 
   Future<void> watchPrivateRoom(String code) async {
@@ -1111,7 +1323,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       '/api/v1/rooms/private/join',
       {
         'playerId': playerId,
-        'displayName': _humanDisplayName,
+        'displayName': displayName,
         'code': cleanCode,
         'spectate': true,
       },
@@ -1137,16 +1349,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  void _sendJoinPrivateRoom(String cleanCode) {
+  void _sendJoinPrivateRoom(String cleanCode, {required bool fromLink}) {
+    final generation = _matchGeneration;
     _post(
       '/api/v1/rooms/private/join',
       {
         'playerId': playerId,
-        'displayName': _humanDisplayName,
+        'displayName': displayName,
         'code': cleanCode,
       },
-      (j) {
+      (j) async {
         pendingMatchMode = j['mode'] as String? ?? pendingMatchMode;
+        if (!fromLink) {
+          // Look up the actual mode before displaying rules or taking a seat.
+          final accepted = await _confirmRules(pendingMatchMode);
+          if (!_isCurrentSearch(generation)) return;
+          if (!accepted) {
+            cancelMatchmaking();
+            navigatorKey.currentState?.pop();
+            return;
+          }
+        }
         final socketUrl = j['socketUrl'] as String? ?? '';
         if (socketUrl.isEmpty) {
           connecting = false;
@@ -1310,13 +1533,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     String socketPath, {
     String? readyStatus,
     bool spectator = false,
+    bool reserved = false,
   }) {
     unawaited(voiceChat.leave());
     localMatchActive = false;
     _localBotTimer?.cancel();
     _localBotTimer = null;
     _ws.playerId = playerId;
-    _ws.displayName = _humanDisplayName;
+    _ws.displayName = displayName;
     _ws.authToken = authToken;
     _ws.spectator = spectator;
     isSpectator = spectator;
@@ -1357,6 +1581,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _ws.disconnect();
       _wsSub?.cancel();
       _wsSub = null;
+      if (reserved || privateInviteCode != null) {
+        connecting = false;
+        _clearActiveRoom();
+        _setStatus(
+            'The other players did not join. Return to the lobby to try again.');
+        return;
+      }
       _fallbackToBots();
     });
   }
@@ -1437,6 +1668,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (snapRaw != null) {
         final previousSnapshot = lastSnapshot;
         lastSnapshot = GameSnapshot.fromJson(snapRaw);
+        if (type == 'move_accepted' &&
+            previousSnapshot != null &&
+            envelope['playerId'] == playerId) {
+          _recordCapture(previousSnapshot, lastSnapshot!);
+        }
         voiceChat.onRoomSnapshot(
             lastSnapshot!.roomId, lastSnapshot!.status == 'playing');
         pendingMatchMode = lastSnapshot!.mode;
@@ -1555,7 +1791,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     if (type == 'match_finished') {
+      if (snap?['mode'] == teamLudoMode && snap != null) {
+        return GameSnapshot.fromJson(snap).didWin(playerId)
+            ? 'Your team won!'
+            : 'The other team won.';
+      }
       final winner = e['winnerPlayerId'] as String? ?? '';
+      if (winner.isEmpty && snap?['mode'] == quickLudoMode) return 'Draw!';
       return playerId == winner
           ? 'You won the match.'
           : '${_playerName(snap, winner)} won the match.';
@@ -1591,20 +1833,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     final snakeMode = _isSnakesLaddersMode(mode);
+    final isQuick = mode == quickLudoMode;
     final maxPlayers = snakeMode ? 4 : _playersForMode(mode);
     final seats = List<SeatState>.generate(maxPlayers, (seat) {
       if (seat == 0) {
         return SeatState(
           seat: seat,
           playerId: playerId!,
-          displayName: _humanDisplayName,
+          displayName: displayName,
           isBot: false,
         );
       }
       return SeatState(
         seat: seat,
         playerId: 'local_bot_$seat',
-        displayName: _matchedNames[seat % _matchedNames.length],
+        displayName: _cupOpponent ?? (maxPlayers == 2 ? 'Bot' : 'Bot $seat'),
         isBot: true,
       );
     });
@@ -1622,7 +1865,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           ]
         : <PieceState>[
             for (final seat in seats)
-              for (int i = 0; i < 4; i++)
+              for (int i = 0; i < (isQuick ? 2 : 4); i++)
                 PieceState(
                   pieceId: 's${seat.seat}_p$i',
                   seat: seat.seat,
@@ -1642,6 +1885,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     lastRollPlayerId = null;
     lastRollSequence = 0;
     _matchResultTracked = false;
+    final now = DateTime.now().millisecondsSinceEpoch;
     lastSnapshot = GameSnapshot(
       roomId:
           'local_${DateTime.now().millisecondsSinceEpoch}_$_matchGeneration',
@@ -1653,17 +1897,58 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       availableMoves: const [],
       winnerPlayerId: '',
       mode: mode,
-      turnStartedAt: DateTime.now().millisecondsSinceEpoch,
-      turnDeadlineAt: DateTime.now()
-          .add(const Duration(seconds: 30))
-          .millisecondsSinceEpoch,
-      updatedAt: DateTime.now().millisecondsSinceEpoch,
+      turnStartedAt: now,
+      turnDeadlineAt: now +
+          (isQuick ? GameSnapshot.quickTurnDuration.inMilliseconds : 30000),
+      matchDeadlineAt:
+          isQuick ? now + GameSnapshot.quickDuration.inMilliseconds : 0,
+      updatedAt: now,
     );
+    _quickMatchTimer?.cancel();
+    if (isQuick) {
+      _quickMatchTimer = Timer(GameSnapshot.quickDuration, _finishQuickMatch);
+    }
     _setStatus(reason);
     _scheduleLocalBots();
   }
 
+  bool _quickClockExpired() {
+    final snap = lastSnapshot;
+    if (!localMatchActive ||
+        snap == null ||
+        !snap.isQuick ||
+        snap.status != 'playing' ||
+        snap.matchDeadlineAt <= 0 ||
+        DateTime.now().millisecondsSinceEpoch < snap.matchDeadlineAt) {
+      return false;
+    }
+    _finishQuickMatch();
+    return true;
+  }
+
+  void _finishQuickMatch() {
+    final snap = lastSnapshot;
+    if (!localMatchActive ||
+        snap == null ||
+        !snap.isQuick ||
+        snap.status != 'playing') return;
+    final finished = _copySnapshot(snap,
+        status: 'finished',
+        winnerPlayerId: snap.quickClockWinner(),
+        diceValue: 0,
+        availableMoves: const []);
+    lastSnapshot = finished;
+    _setStatus(finished.isDraw
+        ? 'Time is up. It’s a draw.'
+        : finished.didWin(playerId)
+            ? 'Time is up. You won!'
+            : 'Time is up. Bot won.');
+    _trackMatchResult(finished);
+    _scheduleResults(const Duration(milliseconds: 1200));
+  }
+
   void _rollLocalDice() {
+    if (_quickClockExpired()) return;
     _autoRollTimer?.cancel();
     _autoRollTimer = null;
     if (!_canAct()) return;
@@ -1710,6 +1995,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void expireLocalTurnIfNeeded() {
+    if (_quickClockExpired()) return;
     final snap = lastSnapshot;
     if (!localMatchActive ||
         snap == null ||
@@ -1753,6 +2039,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _moveLocalPiece(String pieceId) {
+    if (_quickClockExpired()) return;
     _autoMoveTimer?.cancel();
     _autoMoveTimer = null;
     _autoRollTimer?.cancel();
@@ -1779,12 +2066,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         ? _applySnakesLaddersMove(before, pieceId)
         : _applyLocalMove(before, pieceId);
     lastSnapshot = after;
+    _recordCapture(before, after);
 
     if (after.status == 'finished') {
       _setStatus(
         _isSnakesLaddersMode(after.mode)
             ? 'You reached 100 and won.'
-            : 'You won the match.',
+            : after.isTeam
+                ? 'Your team won!'
+                : 'You won the match.',
       );
       _trackMatchResult(after);
       _scheduleResults(const Duration(milliseconds: 1200));
@@ -1889,7 +2179,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _playLocalBotTurn() {
-    if (!localMatchActive) return;
+    if (!localMatchActive || _quickClockExpired()) return;
     final snap = lastSnapshot;
     if (snap == null || snap.status != 'playing') return;
     if (_isSnakesLaddersMode(snap.mode)) {
@@ -1923,7 +2213,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _setStatus('$name rolled $value.');
 
     _localBotTimer = Timer(Duration(milliseconds: 750 + _rng.nextInt(450)), () {
-      if (!localMatchActive) return;
+      if (!localMatchActive || _quickClockExpired()) return;
       final current = lastSnapshot;
       if (current == null ||
           current.status != 'playing' ||
@@ -1938,7 +2228,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       lastSnapshot = after;
 
       if (after.status == 'finished') {
-        _setStatus('$name won the match.');
+        _setStatus(after.isTeam
+            ? (after.didWin(playerId)
+                ? 'Your team won!'
+                : 'The other team won.')
+            : '$name won the match.');
         _trackMatchResult(after);
         _scheduleResults(const Duration(milliseconds: 1200));
         return;
@@ -2062,6 +2356,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  // Used by gameplay and the bot's lookahead. Keep simulations free of
+  // side effects such as sound, analytics, achievement awards or RNG calls.
   GameSnapshot _applyLocalMove(GameSnapshot snap, String pieceId) {
     final dice = snap.diceValue;
     final movingPiece = snap.pieces.firstWhere((p) => p.pieceId == pieceId);
@@ -2073,7 +2369,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final capturedOpponent = nextTrack != null &&
         !_safeTrackIndexesForMode(snap.mode).contains(nextTrack) &&
         snap.pieces.any((piece) =>
-            piece.seat != moverSeat &&
+            !snap.sameSide(piece.seat, moverSeat) &&
             piece.trackIndex == nextTrack &&
             piece.state == 'track');
 
@@ -2091,7 +2387,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (nextTrack != null &&
         !_safeTrackIndexesForMode(snap.mode).contains(nextTrack)) {
       pieces = pieces.map((piece) {
-        if (piece.seat == moverSeat ||
+        if (snap.sameSide(piece.seat, moverSeat) ||
             piece.trackIndex != nextTrack ||
             piece.state != 'track') {
           return piece;
@@ -2106,8 +2402,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       }).toList();
     }
 
-    final winner = _seatFinished(pieces, moverSeat)
-        ? snap.seats.firstWhere((seat) => seat.seat == moverSeat).playerId
+    final won = _seatFinished(pieces, moverSeat) &&
+        (!snap.isTeam || _seatFinished(pieces, (moverSeat + 2) % 4));
+    final winner = won
+        ? snap.seats
+            .firstWhere((seat) => seat.seat == snap.currentTurnSeat)
+            .playerId
         : '';
     if (winner.isNotEmpty) {
       return _copySnapshot(
@@ -2126,7 +2426,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       diceValue: 0,
       availableMoves: const [],
     );
-    return dice == 6 || capturedOpponent ? moved : _advanceLocalTurn(moved);
+    if (dice != 6 && !capturedOpponent) return _advanceLocalTurn(moved);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _copySnapshot(moved,
+        turnStartedAt: now, turnDeadlineAt: _nextLocalDeadline(snap, now));
   }
 
   bool _didSeatCapture(
@@ -2137,7 +2440,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (moverSeat < 0) return false;
     final afterById = {for (final piece in after.pieces) piece.pieceId: piece};
     return before.pieces.any((piece) {
-      if (piece.seat == moverSeat || piece.state != 'track') return false;
+      if (before.sameSide(piece.seat, moverSeat) || piece.state != 'track')
+        return false;
       final updated = afterById[piece.pieceId];
       return updated != null &&
           updated.state == 'yard' &&
@@ -2149,8 +2453,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (_isSnakesLaddersMode(snap.mode)) {
       return _snakesLaddersLegalMoves(snap, seat, diceValue);
     }
+    final movingSeat = snap.movingSeat(seat);
     return snap.pieces
-        .where((piece) => piece.seat == seat)
+        .where((piece) => piece.seat == movingSeat)
         .where((piece) => _canLocalPieceMove(piece, diceValue, snap.mode))
         .map((piece) => piece.pieceId)
         .toList();
@@ -2173,9 +2478,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return piece.progress + diceValue <= _finishProgressForMode(mode);
   }
 
+  int _nextLocalDeadline(GameSnapshot snap, int now) => snap.isQuick
+      ? math.min(snap.matchDeadlineAt,
+          now + GameSnapshot.quickTurnDuration.inMilliseconds)
+      : now + 30000;
+
   GameSnapshot _advanceLocalTurn(GameSnapshot snap) {
     final activeSeats = snap.seats
-        .where((seat) => !_seatFinished(snap.pieces, seat.seat))
+        .where((seat) => snap.isTeam || !_seatFinished(snap.pieces, seat.seat))
         .map((seat) => seat.seat)
         .toList()
       ..sort();
@@ -2190,18 +2500,68 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       diceValue: 0,
       availableMoves: const [],
       turnStartedAt: now,
-      turnDeadlineAt: now + 30000,
+      turnDeadlineAt: _nextLocalDeadline(snap, now),
       updatedAt: now,
     );
   }
 
   String _chooseLocalBotMove(GameSnapshot snap, List<String> moves) {
-    final sorted = [...moves]
-      ..sort((a, b) => _scoreLocalMove(snap, b) - _scoreLocalMove(snap, a));
-    return sorted.first;
+    if (moves.length == 1) return moves.first;
+    // Difficulty changes token selection only. Everyone rolls the same die.
+    if (activeDifficulty == 'easy') return moves[_rng.nextInt(moves.length)];
+    int score(String id) => activeDifficulty == 'extreme'
+        ? _extremeScore(snap, id)
+        : _scoreLocalMove(snap, id, strategic: activeDifficulty == 'hard');
+    var best = moves.first;
+    var bestScore = score(best);
+    for (final id in moves.skip(1)) {
+      final candidate = score(id);
+      if (candidate > bestScore) {
+        best = id;
+        bestScore = candidate;
+      }
+    }
+    return best;
   }
 
-  int _scoreLocalMove(GameSnapshot snap, String pieceId) {
+  // Score the best legal reply to each of the six possible rolls, including
+  // our own follow-up when a capture or six wins another turn.
+  int _extremeScore(GameSnapshot snap, String id) {
+    final after = _applyLocalMove(snap, id);
+    if (after.status == 'finished') return 1000000;
+    final next = after.currentTurnSeat;
+    // Count the actual progress a capture takes away, including stacks.
+    int lostSteps(GameSnapshot before, GameSnapshot result) {
+      var steps = 0;
+      for (var i = 0; i < before.pieces.length; i++) {
+        if (result.pieces[i].state == 'yard' &&
+            before.pieces[i].state == 'track') {
+          steps += before.pieces[i].progress + 1;
+        }
+      }
+      return steps;
+    }
+
+    var score = (_scoreLocalMove(snap, id) + 3 * lostSteps(snap, after)) * 6;
+    final ownReply = snap.sameSide(next, snap.currentTurnSeat);
+    for (var die = 1; die <= 6; die++) {
+      final reply = _copySnapshot(after, diceValue: die);
+      var bestReply = 0;
+      for (final move in _localLegalMoves(reply, next, die)) {
+        final result = _applyLocalMove(reply, move);
+        final value = result.status == 'finished'
+            ? 6000
+            : _scoreLocalMove(reply, move, strategic: false) +
+                3 * lostSteps(reply, result);
+        bestReply = math.max(bestReply, value);
+      }
+      score += ownReply ? bestReply : -bestReply;
+    }
+    return score;
+  }
+
+  int _scoreLocalMove(GameSnapshot snap, String pieceId,
+      {bool strategic = true}) {
     final piece = snap.pieces.where((p) => p.pieceId == pieceId).firstOrNull;
     if (piece == null) return 0;
     if (_isSnakesLaddersMode(snap.mode)) {
@@ -2215,46 +2575,80 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final captures = nextTrack != null &&
         !_safeTrackIndexesForMode(snap.mode).contains(nextTrack) &&
         snap.pieces.any((other) =>
-            other.seat != piece.seat &&
+            !snap.sameSide(other.seat, piece.seat) &&
             other.trackIndex == nextTrack &&
             other.state == 'track');
-    bool exposed(int? track) =>
-        track != null &&
-        track >= 0 &&
-        !_safeTrackIndexesForMode(snap.mode).contains(track) &&
-        snap.pieces.any((other) =>
-            other.seat != piece.seat &&
-            other.state == 'track' &&
-            other.trackIndex >= 0 &&
-            (track - other.trackIndex + _classicTrackLength) %
-                    _classicTrackLength >=
-                1 &&
-            (track - other.trackIndex + _classicTrackLength) %
-                    _classicTrackLength <=
-                6);
-    final currentDanger = exposed(piece.trackIndex);
+    final score =
+        (nextProgress == _finishProgressForMode(snap.mode) ? 250 : 0) +
+            (captures ? 180 : 0) +
+            (piece.progress == _yardProgress ? 45 : 0) +
+            nextProgress;
+    if (!strategic) return score;
+
+    final safe = _safeTrackIndexesForMode(snap.mode);
+    final length = _trackLengthForMode(snap.mode);
+    bool exposed(int? track) {
+      if (track == null || track < 0 || safe.contains(track)) return false;
+      return snap.pieces.any((other) {
+        if (snap.sameSide(other.seat, piece.seat) || other.state != 'track')
+          return false;
+        final distance = (track - other.trackIndex) % length;
+        // A token entering its private home lane cannot capture on the loop.
+        return distance >= 1 &&
+            distance <= 6 &&
+            other.progress + distance < length;
+      });
+    }
+
     final futureDanger = exposed(nextTrack);
-    return (nextProgress == _classicFinishProgress ? 250 : 0) +
-        (captures ? 180 : 0) +
-        (piece.progress == _yardProgress ? 45 : 0) +
-        (currentDanger && !futureDanger ? 60 : 0) +
-        (nextTrack != null &&
-                _safeTrackIndexesForMode(snap.mode).contains(nextTrack)
-            ? 22
-            : 0) -
-        (futureDanger ? 55 : 0) +
-        nextProgress;
+    return score +
+        (exposed(piece.trackIndex) && !futureDanger ? 60 : 0) +
+        (safe.contains(nextTrack) ? 22 : 0) -
+        (futureDanger ? 55 : 0);
   }
 
   int _nextLocalDice(GameSnapshot snap, int seat) => _rng.nextInt(6) + 1;
 
-  Future<bool> _confirmRules(String mode) async {
+  Future<bool> _confirmRules(String mode,
+      {bool offline = false,
+      bool cup = false,
+      ValueChanged<bool>? onOnline}) async {
     if (_rulesOpen) return false;
     final context = navigatorKey.currentContext;
     if (context == null) return true;
     _rulesOpen = true;
     try {
-      return await showMatchRules(context, mode);
+      // Snakes & Ladders moves the only token automatically after each roll.
+      if (!gameTutorialSeen && !_isSnakesLaddersMode(mode)) {
+        await showPlayLesson(context);
+        if (_disposed || !context.mounted) return false;
+        markGameTutorialSeen();
+      }
+      final chooseDifficulty = offline && !_isSnakesLaddersMode(mode);
+      var selected = _normalizeDifficulty(matchDifficulty);
+      var online = false;
+      Widget difficulty() => BotDifficultyPicker(
+          initialDifficulty: selected, onChanged: (value) => selected = value);
+      final accepted = await showMatchRules(
+        context,
+        mode,
+        matchOptions: cup
+            ? Text('Season cup  •  ${season.opponent}  •  ${season.cupLevel}',
+                style: const TextStyle(fontWeight: FontWeight.bold))
+            : onOnline != null
+                ? MatchConnectionPicker(
+                    bots: difficulty(),
+                    onOnline: (value) => online = value,
+                  )
+                : chooseDifficulty
+                    ? difficulty()
+                    : null,
+      );
+      if (accepted) onOnline?.call(online);
+      if (accepted && chooseDifficulty && !online && !_disposed) {
+        setMatchDifficulty(selected);
+      }
+      return accepted;
     } finally {
       _rulesOpen = false;
     }
@@ -2348,14 +2742,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       mode: mode ?? snap.mode,
       turnStartedAt: turnStartedAt ?? snap.turnStartedAt,
       turnDeadlineAt: turnDeadlineAt ?? snap.turnDeadlineAt,
+      matchDeadlineAt: snap.matchDeadlineAt,
       updatedAt: updatedAt ?? DateTime.now().millisecondsSinceEpoch,
     );
-  }
-
-  String get _humanDisplayName {
-    final trimmed = displayName.trim();
-    if (trimmed.isEmpty || trimmed == 'Ludo Player') return 'Ibsam';
-    return trimmed;
   }
 
   void _ensurePlayerIdentity() {
@@ -2369,9 +2758,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _ws.authToken = null;
   }
 
-  void _applyPlayer(Map<String, dynamic> player) {
-    playerId = player['id'] as String? ?? playerId;
-    displayName = player['displayName'] as String? ?? displayName;
+  void _applyPlayer(Map<String, dynamic> player, {bool restoring = false}) {
+    final id = player['id'] as String? ?? playerId;
+    final name = player['displayName'] as String?;
+    if (restoring && id != playerId) {
+      // A different App Store account must not inherit the previous name.
+      _displayNameChosen = name != null &&
+          name.trim().isNotEmpty &&
+          name != PrefsService.guestName &&
+          (_readInt(player['age'], fallback: 0) > 0 ||
+              (player['countryCode'] ?? 'US') != 'US');
+      _prefs.displayNameChosen = _displayNameChosen;
+      displayName = name ?? PrefsService.guestName;
+    } else if (isGuest && name != null) {
+      // A late guest response must not replace a name just entered on sign-up.
+      displayName = name;
+    }
+    if (!restoring &&
+        id != null &&
+        playerId?.startsWith('local_') == true &&
+        _prefs.readProgress('$_backendUrl|$id') == '{}') {
+      _prefs.saveProgress('$_backendUrl|$id', season.encode());
+    }
+    playerId = id;
     rating = player['rating'] as int? ?? rating;
     coins = player['coins'] as int? ?? coins;
 
@@ -2391,11 +2800,23 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final economyEligible = !localMatchActive && !currentMatchIsBot;
     _localBotTimer?.cancel();
     _localBotTimer = null;
+    _quickMatchTimer?.cancel();
+    _quickMatchTimer = null;
     localMatchActive = false;
     final previousCoins = coins;
     final previousRating = rating;
+    final checkpoint = _seasonAtStart ?? SeasonCheckpoint(season, wins);
     gamesPlayed++;
-    final won = playerId != null && playerId == snap.winnerPlayerId;
+    final won = snap.didWin(playerId);
+    final forfeited = snap.forfeitedBy(playerId);
+    if (!forfeited &&
+        season.finish(snap, playerId,
+            cup: isCupMatch && _cupQuarter == season.quarter,
+            extreme: currentMatchIsBot &&
+                activeDifficulty == 'extreme' &&
+                snap.mode != snakesLaddersMode)) {
+      _saveSeason();
+    }
     if (won) {
       SoundService.success();
       if (economyEligible) {
@@ -2405,15 +2826,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         coins += GameEconomy.onlineWinCoins;
       }
     } else {
-      SoundService.warning();
+      if (!snap.isDraw) SoundService.warning();
       if (economyEligible) {
-        rating = (rating - 6).clamp(0, 9999);
-        coins += GameEconomy.onlineFinishCoins;
+        if (!snap.isDraw || forfeited) rating = (rating - 6).clamp(0, 9999);
+        if (!forfeited) coins += GameEconomy.onlineFinishCoins;
       }
     }
     lastMatchRewards = MatchRewards(
         coins: coins - previousCoins,
         rating: rating - previousRating,
+        progress: checkpoint.result(season, wins),
         practice: !economyEligible);
     final opponents = snap.seats
         .where((seat) => seat.playerId != playerId)
@@ -2425,6 +2847,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           : snap.roomId,
       mode: snap.mode,
       won: won,
+      draw: snap.isDraw && !forfeited,
       practice: !economyEligible,
       playedAt: DateTime.now().millisecondsSinceEpoch,
       finishRank: won ? 1 : 0,
@@ -2460,9 +2883,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _resetLiveMatch() {
+    _cupOpponent = null;
+    _cupDifficulty = null;
+    _cupQuarter = null;
     unawaited(voiceChat.leave());
     _cancelPendingTicket();
     _matchGeneration++;
+    _quickMatchTimer?.cancel();
+    _quickMatchTimer = null;
     _resultsTimer?.cancel();
     _resultsTimer = null;
     _wsSub?.cancel();
@@ -2497,6 +2925,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     reactionSequence = 0;
     _matchResultTracked = false;
     lastMatchRewards = null;
+    _seasonAtStart = null;
     notifyListeners();
   }
 
@@ -2604,7 +3033,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _post(
     String path,
     Map<String, dynamic> payload,
-    void Function(Map<String, dynamic>) onSuccess, {
+    FutureOr<void> Function(Map<String, dynamic>) onSuccess, {
     void Function()? onError,
   }) {
     final generation = _matchGeneration;
@@ -2615,7 +3044,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           body: jsonEncode(payload),
         )
         .timeout(const Duration(seconds: 6))
-        .then((r) {
+        .then((r) async {
       if (!_isCurrentSearch(generation)) {
         if (!_disposed &&
             path == '/api/v1/matchmaking/quick' &&
@@ -2638,7 +3067,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         }
         return;
       }
-      onSuccess(jsonDecode(r.body) as Map<String, dynamic>);
+      await onSuccess(jsonDecode(r.body) as Map<String, dynamic>);
     }).catchError((_) {
       if (!_isCurrentSearch(generation)) return;
       if (onError != null) {
@@ -2657,7 +3086,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         '/api/v1/social/profile',
         body: {
           'playerId': playerId,
-          'displayName': _humanDisplayName,
+          'displayName': displayName,
           'countryCode': countryCode,
           'avatarKey': 'preset_$avatarPreset',
           'age': age,
@@ -2673,6 +3102,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refreshSocial({bool notify = true}) async {
     _ensurePlayerIdentity();
     socialLoading = true;
+    final rewardRevision = _rewardRevision;
+    final requestedOwner = _rewardAccount;
     if (notify) notifyListeners();
     try {
       final json = await _requestJson(
@@ -2680,7 +3111,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         '/api/v1/social/overview',
         query: {'playerId': playerId!},
       );
+      if (_disposed || requestedOwner != _rewardAccount) return;
       friends = _socialPlayers(json['friends']);
+      unawaited(tables.refresh());
       recentOpponents = _socialPlayers(json['recentOpponents']);
       incomingFriendRequests = _socialPlayers(json['incomingRequests']);
       outgoingFriendRequests = _socialPlayers(json['outgoingRequests']);
@@ -2734,7 +3167,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         _prefs.avatarPreset = avatarPreset;
       }
       final serverCoins = _readInt(json['coins'], fallback: coins);
-      if (serverCoins >= 0) {
+      // A slower lobby refresh must not undo a newer daily claim.
+      if (serverCoins >= 0 && rewardRevision == _rewardRevision) {
+        final daily = json['daily'];
+        if (daily is Map<String, dynamic> &&
+            daily['periodKey'] == _todayKey()) {
+          _cacheDaily(daily);
+        }
+        rating = _readInt(json['rating'], fallback: rating);
+        _prefs.rating = rating;
         coins = serverCoins;
         _prefs.coins = coins;
       }
@@ -2939,7 +3380,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     authToken = token;
     _prefs.authToken = token;
     _ws.authToken = token;
-    _applyPlayer(player);
+    _applyPlayer(player, restoring: true);
     age = _readInt(player['age'], fallback: age);
     _prefs.age = age;
     countryCode = player['countryCode'] as String? ?? countryCode;
@@ -3006,20 +3447,22 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<String> verifyGooglePlayPurchase({
     required String productId,
     required String purchaseToken,
-  }) => _verifyStorePurchase(
-    productId: productId,
-    path: '/api/v1/purchases/google-play/verify',
-    evidence: {'purchaseToken': purchaseToken},
-  );
+  }) =>
+      _verifyStorePurchase(
+        productId: productId,
+        path: '/api/v1/purchases/google-play/verify',
+        evidence: {'purchaseToken': purchaseToken},
+      );
 
   Future<String> verifyAppStorePurchase({
     required String productId,
     required String signedTransaction,
-  }) => _verifyStorePurchase(
-    productId: productId,
-    path: '/api/v1/purchases/app-store/verify',
-    evidence: {'signedTransaction': signedTransaction},
-  );
+  }) =>
+      _verifyStorePurchase(
+        productId: productId,
+        path: '/api/v1/purchases/app-store/verify',
+        evidence: {'signedTransaction': signedTransaction},
+      );
 
   Future<String> _verifyStorePurchase({
     required String productId,
@@ -3086,13 +3529,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String get matchDifficultyLabel {
-    switch (matchDifficulty) {
+    switch (activeDifficulty) {
       case 'easy':
         return 'Easy';
       case 'hard':
         return 'Hard';
-      case 'repeat':
-        return 'Repeat';
+      case 'extreme':
+        return 'Extreme';
       case 'medium':
       default:
         return 'Medium';
@@ -3143,7 +3586,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     musicEnabled = true;
     _prefs.soundtrackId = soundtrackId;
     _prefs.musicEnabled = true;
-    unawaited(_soundtrack.select(soundtrackId));
+    unawaited(_soundtrack.select(activeTrack));
     if (selectionChanged) notifyListeners();
   }
 
@@ -3192,6 +3635,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void markSnakesTutorialSeen() {
+    snakesTutorialSeen = true;
+    _prefs.snakesTutorialSeen = true;
+  }
+
   void markGameTutorialSeen() {
     if (gameTutorialSeen) return;
     gameTutorialSeen = true;
@@ -3199,31 +3647,111 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  bool get canClaimDailyReward => lastDailyRewardDate != _todayKey();
+  String get _rewardAccount => '$_backendUrl|$playerId';
 
-  int get dailyRewardAmount => GameEconomy.dailyCoins;
+  bool get canClaimDailyReward =>
+      _dailyRewardOwner != _rewardAccount || lastDailyRewardDate != _todayKey();
 
-  Future<bool> claimDailyReward() async {
+  int _lastStreakDay = 1;
+  int get streakDay {
+    if (_dailyRewardOwner != _rewardAccount) return 1;
+    if (lastDailyRewardDate == _todayKey()) return _lastStreakDay;
+    final yesterday = DateTime.now().toUtc().subtract(const Duration(days: 1));
+    return SeasonProgress.utcDay(yesterday) == lastDailyRewardDate
+        ? _lastStreakDay % 7 + 1
+        : 1;
+  }
+
+  int get dailyRewardAmount => GameEconomy.dailySchedule[streakDay - 1];
+
+  void _cacheDaily(Map<String, dynamic> data, {bool receipt = false}) {
+    final period = DateTime.tryParse(data['periodKey'].toString());
+    if (period == null) return;
+    final today = receipt || data['claimed'] == true;
+    final day = _readInt(data['streakDay'], fallback: 1).clamp(1, 7);
+    _lastStreakDay = today
+        ? day
+        : day == 1
+            ? 1
+            : day - 1;
+    lastDailyRewardDate = today
+        ? data['periodKey'] as String
+        : day == 1
+            ? ''
+            : DateTime.utc(period.year, period.month, period.day - 1)
+                .toIso8601String()
+                .substring(0, 10);
+    _dailyRewardOwner = _rewardAccount;
+    _prefs.dailyRewardOwner = _rewardAccount;
+    _prefs.lastDailyRewardDate = lastDailyRewardDate;
+    _prefs.streakDay = _lastStreakDay;
+    _notifyAtDailyReset();
+  }
+
+  void _notifyAtDailyReset() {
+    final now = DateTime.now().toUtc();
+    final tomorrow = DateTime.utc(now.year, now.month, now.day + 1);
+    _rewardReset?.cancel();
+    _rewardReset = Timer(tomorrow.difference(now), () {
+      if (_disposed) return;
+      _notifyAtDailyReset();
+      notifyListeners();
+    });
+  }
+
+  Future<DailyRewardResult> claimDailyReward() {
+    final pending = _pendingDailyReward;
+    if (pending != null) return pending;
+    if (!canClaimDailyReward) {
+      return Future.value(DailyRewardResult.alreadyClaimed);
+    }
     SoundService.tap();
+    return _pendingDailyReward = _claimDailyReward().whenComplete(() {
+      _pendingDailyReward = null;
+    });
+  }
+
+  Future<DailyRewardResult> _claimDailyReward() async {
     try {
+      await _ensureAuthenticatedIdentity();
+      if (_disposed ||
+          authToken == null ||
+          authToken!.isEmpty ||
+          playerId == null ||
+          playerId!.isEmpty) {
+        return DailyRewardResult.unavailable;
+      }
+      final owner = _rewardAccount;
       final json = await _requestJson(
         'POST',
         '/api/v1/social/rewards/daily',
         body: {'playerId': playerId},
       );
-      final claimed = json['claimed'] == true;
-      coins = _readInt(json['coins'], fallback: coins);
-      lastDailyRewardDate =
-          (json['periodKey'] as String? ?? _todayKey()).trim();
+      final claimed = json['claimed'];
+      final period = json['periodKey'];
+      final balance = json['coins'];
+      if (_disposed ||
+          owner != _rewardAccount ||
+          claimed is! bool ||
+          period is! String ||
+          period.length != 10 ||
+          DateTime.tryParse(period) == null ||
+          balance is! int ||
+          balance < 0) {
+        return DailyRewardResult.unavailable;
+      }
+      // The server's wallet and UTC period are authoritative, including
+      // when a retry confirms a claim that succeeded on another device.
+      _rewardRevision++;
+      coins = balance;
       _prefs.coins = coins;
-      _prefs.lastDailyRewardDate = lastDailyRewardDate;
-      socialError = '';
+      _cacheDaily(json, receipt: true);
       notifyListeners();
-      return claimed;
-    } catch (error) {
-      socialError = _cleanApiError(error);
-      notifyListeners();
-      return false;
+      return claimed
+          ? DailyRewardResult.claimed
+          : DailyRewardResult.alreadyClaimed;
+    } catch (_) {
+      return DailyRewardResult.unavailable;
     }
   }
 
@@ -3279,6 +3807,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return false;
     }
+  }
+
+  void setTokenStyle(TokenStyle style) {
+    if (tokenStyle == style) return;
+    SoundService.tap();
+    tokenStyle = style;
+    _prefs.tokenStyle = style.name;
+    notifyListeners();
   }
 
   void setDiceSkin(String value) {
@@ -3459,28 +3995,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     int? seat,
     bool isFallback = false,
   }) {
-    final name = (raw ?? '').trim();
-    final lower = name.toLowerCase();
-    final fallback = isFallback ||
+    if (isCupMatch && isFallback && playerId == 'local_bot_1')
+      return _cupOpponent!;
+    // Use seat metadata, never a substring of a human player's name.
+    if (isFallback ||
         (playerId?.startsWith('bot_') ?? false) ||
-        lower.contains('bot') ||
-        lower.contains('cpu') ||
-        lower == 'ai' ||
-        name.isEmpty ||
-        name == 'Player';
-    if (!fallback) return name;
-
-    final index = seat != null && seat >= 0
-        ? seat
-        : ((playerId ?? name).hashCode & 0x7fffffff);
-    return _matchedNames[index % _matchedNames.length];
+        (playerId?.startsWith('local_bot_') ?? false)) {
+      final bots = lastSnapshot?.seats.where((s) => s.isBot).toList();
+      if (bots != null && bots.length > 1) {
+        final index = bots.indexWhere((s) => s.seat == seat);
+        if (index >= 0) return 'Bot ${index + 1}';
+      }
+      return 'Bot';
+    }
+    final name = (raw ?? '').trim();
+    if (playerId != null &&
+        playerId == this.playerId &&
+        (name.isEmpty || _legacyGuestName(name))) {
+      return displayName;
+    }
+    return name.isEmpty ? 'Player' : name;
   }
 
   String _normalizeDifficulty(String value) {
     switch (value.trim().toLowerCase()) {
       case 'easy':
       case 'hard':
-      case 'repeat':
+      case 'extreme':
         return value.trim().toLowerCase();
       case 'medium':
       default:
@@ -3533,12 +4074,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  String _todayKey() {
-    final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
+  String _todayKey() =>
+      DateTime.now().toUtc().toIso8601String().substring(0, 10);
 
   String get matchmakingRegion {
     switch (countryCode.toUpperCase()) {
@@ -3576,6 +4113,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }) {
     final cleanName = name?.trim();
     if (cleanName != null && cleanName.isNotEmpty) {
+      _displayNameChosen = true;
+      _prefs.displayNameChosen = true;
       displayName =
           cleanName.length > 18 ? cleanName.substring(0, 18) : cleanName;
       _prefs.displayName = displayName;

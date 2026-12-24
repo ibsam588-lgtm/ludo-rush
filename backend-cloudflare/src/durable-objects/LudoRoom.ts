@@ -7,6 +7,7 @@ import {
   chooseBotMove,
   createInitialSnapshot,
   fillBotSeats,
+  finishQuickIfDue,
   getCurrentSeat,
   isBotTurn,
   markDisconnected,
@@ -295,10 +296,19 @@ export class LudoRoom extends DurableObject<Env> {
     return actor;
   }
 
+  private async settleTimedMatch(snapshot: RoomSnapshot): Promise<void> {
+    await this.saveSnapshot(snapshot);
+    await this.persistMatchFinishedIfNeeded(snapshot);
+    this.broadcast({ type: "match_finished", winnerPlayerId: snapshot.winnerPlayerId ?? "", snapshot });
+  }
+
   private async handleRoll(ws: WebSocket, playerId: string): Promise<void> {
     const snapshot = await this.getSnapshot();
+    const now = Date.now();
+    const timed = finishQuickIfDue(snapshot, now);
+    if (timed !== snapshot) return this.settleTimedMatch(timed);
     const value = rollDice();
-    const result = applyRoll(snapshot, playerId, value);
+    const result = applyRoll(snapshot, playerId, value, now);
 
     await this.saveSnapshot(result.snapshot);
     this.broadcast({ type: "dice_rolled", playerId, value, snapshot: result.snapshot });
@@ -311,7 +321,10 @@ export class LudoRoom extends DurableObject<Env> {
 
   private async handleMove(ws: WebSocket, playerId: string, pieceId: string): Promise<void> {
     const snapshot = await this.getSnapshot();
-    const result = applyMove(snapshot, playerId, pieceId);
+    const now = Date.now();
+    const timed = finishQuickIfDue(snapshot, now);
+    if (timed !== snapshot) return this.settleTimedMatch(timed);
+    const result = applyMove(snapshot, playerId, pieceId, now);
 
     await this.saveSnapshot(result.snapshot);
 
@@ -494,7 +507,10 @@ export class LudoRoom extends DurableObject<Env> {
 
   private async handleResign(playerId: string): Promise<void> {
     const snapshot = await this.getSnapshot();
-    const updated = resignPlayer(snapshot, playerId);
+    const now = Date.now();
+    const timed = finishQuickIfDue(snapshot, now);
+    if (timed !== snapshot) return this.settleTimedMatch(timed);
+    const updated = resignPlayer(snapshot, playerId, now);
 
     await this.saveSnapshot(updated);
     if (updated.status === "finished" && snapshot.status !== "finished" && updated.winnerPlayerId) {
@@ -519,13 +535,15 @@ export class LudoRoom extends DurableObject<Env> {
       return;
     }
 
+    const now = Date.now();
+    const timed = finishQuickIfDue(snapshot, now);
+    if (timed !== snapshot) return this.settleTimedMatch(timed);
     if (isBotTurn(snapshot)) {
-      await this.playBotAction(snapshot);
+      await this.playBotAction(snapshot, now);
       return;
     }
 
     const deadline = snapshot.turnDeadlineAt;
-    const now = Date.now();
     if (deadline === undefined || now < deadline) {
       await this.scheduleTurnAlarm(snapshot);
       return;
@@ -585,7 +603,7 @@ export class LudoRoom extends DurableObject<Env> {
     const target = isBotTurn(snapshot)
       ? now + (snapshot.diceValue === undefined ? BOT_ROLL_DELAY_MS : BOT_MOVE_DELAY_MS) + Math.floor(Math.random() * 450)
       : (snapshot.turnDeadlineAt ?? now + TURN_DURATION_MS[snapshot.mode]) + TURN_TIMEOUT_GRACE_MS;
-    await this.ctx.storage.setAlarm(target);
+    await this.ctx.storage.setAlarm(Math.min(target, snapshot.matchDeadlineAt ?? Infinity));
   }
 
   private async playBotsIfNeeded(): Promise<void> {
@@ -594,12 +612,12 @@ export class LudoRoom extends DurableObject<Env> {
     await this.scheduleTurnAlarm(await this.getSnapshot());
   }
 
-  private async playBotAction(snapshot: RoomSnapshot): Promise<void> {
+  private async playBotAction(snapshot: RoomSnapshot, now: number): Promise<void> {
     const botSeat = getCurrentSeat(snapshot);
     if (!botSeat?.isBot) return;
     if (snapshot.diceValue === undefined) {
       const value = rollDice();
-      const result = applyRoll(snapshot, botSeat.playerId, value);
+      const result = applyRoll(snapshot, botSeat.playerId, value, now);
       await this.saveSnapshot(result.snapshot);
       this.broadcast({ type: "dice_rolled", playerId: botSeat.playerId, value, snapshot: result.snapshot });
       if (result.skipped) this.broadcast({ type: "turn_skipped", playerId: botSeat.playerId,
@@ -608,7 +626,7 @@ export class LudoRoom extends DurableObject<Env> {
     }
     const pieceId = chooseBotMove(snapshot);
     if (!pieceId) return;
-    const result = applyMove(snapshot, botSeat.playerId, pieceId);
+    const result = applyMove(snapshot, botSeat.playerId, pieceId, now);
     await this.saveSnapshot(result.snapshot);
     if (result.finished && result.snapshot.winnerPlayerId) {
       await this.persistMatchFinishedIfNeeded(result.snapshot);
@@ -644,7 +662,7 @@ export class LudoRoom extends DurableObject<Env> {
 
   private async persistMatchFinishedIfNeeded(snapshot: RoomSnapshot): Promise<void> {
     const alreadyFinished = await this.ctx.storage.get<boolean>(MATCH_FINISHED_KEY);
-    if (alreadyFinished || !snapshot.winnerPlayerId) {
+    if (alreadyFinished || (!snapshot.winnerPlayerId && snapshot.mode !== "quick_2p")) {
       return;
     }
 

@@ -2,6 +2,7 @@ abstract final class GameEconomy {
   static const startingCoins = 500;
   static const startingEnergy = 5;
   static const dailyCoins = 150;
+  static const dailySchedule = [dailyCoins, 175, 200, 225, 250, 275, 500];
   static const rewardedShopPoints = 300;
   static const rewardedLevelPoints = 150;
   static const rewardedLevelEnergy = 1;

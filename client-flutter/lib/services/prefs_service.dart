@@ -33,8 +33,21 @@ class PrefsService implements ReviewPromptStore {
     }
   }
 
-  String get displayName => _prefs?.getString('display_name') ?? 'Ludo Player';
+  static const guestName = 'Guest';
+  String get displayName => _prefs?.getString('display_name') ?? guestName;
   set displayName(String v) => _prefs?.setString('display_name', v);
+
+  // Earlier versions saved an avatar preset (including zero) on profile
+  // edits, but guest authentication only saved the generated display name.
+  bool get displayNameChosen =>
+      _prefs?.getBool('display_name_chosen') ??
+      (displayName.trim().isNotEmpty &&
+          displayName.trim() != guestName &&
+          ((_prefs?.containsKey('avatar_preset') ?? false) ||
+              age > 0 ||
+              countryCode != 'US' ||
+              avatarImagePath != null));
+  set displayNameChosen(bool v) => _prefs?.setBool('display_name_chosen', v);
 
   String get countryCode => _prefs?.getString('country_code') ?? 'US';
   set countryCode(String v) => _prefs?.setString('country_code', v);
@@ -87,6 +100,9 @@ class PrefsService implements ReviewPromptStore {
       _prefs?.getString('ludo_board_theme') ?? 'carnival';
   set ludoBoardTheme(String v) => _prefs?.setString('ludo_board_theme', v);
 
+  String get tokenStyle => _prefs?.getString('token_style') ?? 'classic';
+  set tokenStyle(String v) => _prefs?.setString('token_style', v);
+
   String get diceSkin => _prefs?.getString('dice_skin') ?? 'classic';
   set diceSkin(String v) => _prefs?.setString('dice_skin', v);
 
@@ -120,6 +136,11 @@ class PrefsService implements ReviewPromptStore {
 
   bool get largeTextEnabled => _prefs?.getBool('large_text_enabled') ?? false;
   set largeTextEnabled(bool v) => _prefs?.setBool('large_text_enabled', v);
+
+  bool get snakesTutorialSeen =>
+      _prefs?.getBool('snakes_tutorial_seen') ?? false;
+  set snakesTutorialSeen(bool value) =>
+      _prefs?.setBool('snakes_tutorial_seen', value);
 
   bool get gameTutorialSeen => _prefs?.getBool('game_tutorial_seen') ?? false;
   set gameTutorialSeen(bool v) => _prefs?.setBool('game_tutorial_seen', v);
@@ -160,6 +181,17 @@ class PrefsService implements ReviewPromptStore {
       _prefs?.getBool('active_room_spectator') ?? false;
   set activeRoomSpectator(bool v) =>
       _prefs?.setBool('active_room_spectator', v);
+
+  int get streakDay => _prefs?.getInt('streak_day') ?? 1;
+  set streakDay(int day) => _prefs?.setInt('streak_day', day);
+  String readProgress(String owner) =>
+      _prefs?.getString('season_$owner') ?? '{}';
+  void saveProgress(String owner, String data) =>
+      _prefs?.setString('season_$owner', data);
+
+  String? get dailyRewardOwner => _prefs?.getString('daily_reward_owner');
+  set dailyRewardOwner(String value) =>
+      _prefs?.setString('daily_reward_owner', value);
 
   String get lastDailyRewardDate =>
       _prefs?.getString('last_daily_reward_date') ?? '';

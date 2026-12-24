@@ -1,4 +1,6 @@
+import { tableInvites } from "./table-invites";
 import type { Env } from "./types";
+import { dailyStatus } from "./daily";
 import { authenticatedPlayerId } from "./auth";
 import { ECONOMY, earnedGoldChests } from "./economy";
 import { badRequest, json, notFound, readJson, unauthorized } from "./utils/http";
@@ -37,6 +39,9 @@ export async function routeSocialRequest(
 ): Promise<Response> {
   const playerId = await authenticatedPlayerId(request, env);
   if (!playerId) return unauthorized();
+  if (request.method === "POST" && ["/api/v1/social/presence", "/api/v1/social/challenge", "/api/v1/social/rematch"].includes(url.pathname)) {
+    return tableInvites(request, env, playerId, url.pathname);
+  }
   if (request.method === "GET" && url.pathname === "/api/v1/social/overview") {
     return socialOverview(env, playerId);
   }
@@ -88,7 +93,8 @@ async function socialOverview(env: Env, playerId: string): Promise<Response> {
       `SELECT m.id, m.mode, m.started_at AS startedAt, m.ended_at AS endedAt,
               mp.finish_rank AS finishRank, mp.rating_delta AS ratingDelta,
               mp.coins_delta AS coinsDelta,
-              CASE WHEN m.winner_user_id = ? THEN 1 ELSE 0 END AS won,
+              CASE WHEN m.mode = 'quick_2p' AND mp.finish_rank = 0 THEN 1 ELSE 0 END AS draw,
+              CASE WHEN m.winner_user_id = ? OR (m.mode = 'team_4p' AND mp.finish_rank = 1) THEN 1 ELSE 0 END AS won,
               COALESCE((SELECT GROUP_CONCAT(u.display_name, ', ')
                 FROM match_players other
                 JOIN users u ON u.id = other.user_id
@@ -108,10 +114,10 @@ async function socialOverview(env: Env, playerId: string): Promise<Response> {
        ORDER BY g.created_at DESC
        LIMIT 12`
     ).bind(playerId).all(),
-    env.DB.prepare("SELECT coins FROM wallets WHERE user_id = ?").bind(playerId).first<{ coins: number }>(),
+    env.DB.prepare("SELECT wallets.coins, users.rating FROM wallets JOIN users ON users.id = wallets.user_id WHERE wallets.user_id = ?").bind(playerId).first<{ coins: number; rating: number }>(),
     env.DB.prepare(
       `SELECT COUNT(*) AS gamesPlayed,
-              SUM(CASE WHEN m.winner_user_id = ? THEN 1 ELSE 0 END) AS wins
+              SUM(CASE WHEN m.winner_user_id = ? OR (m.mode = 'team_4p' AND mp.finish_rank = 1) THEN 1 ELSE 0 END) AS wins
        FROM match_players mp
        JOIN matches m ON m.id = mp.match_id AND m.status = 'finished'
        WHERE mp.user_id = ?`
@@ -149,6 +155,7 @@ async function socialOverview(env: Env, playerId: string): Promise<Response> {
   ]);
 
   const onlineWins = stats?.wins ?? 0;
+  const daily = await dailyStatus(env, playerId);
   const earnedChests = earnedGoldChests(onlineWins);
 
   return json({
@@ -161,6 +168,8 @@ async function socialOverview(env: Env, playerId: string): Promise<Response> {
     coins: wallet?.coins ?? 0,
     gamesPlayed: stats?.gamesPlayed ?? 0,
     wins: onlineWins,
+    rating: wallet?.rating ?? 1000,
+    daily,
     availableGoldChests: Math.max(0, earnedChests - (chestClaims?.claimed ?? 0)),
     ownedProductIds: (purchases.results ?? []).map((purchase) => purchase.productId),
     currentClub: currentClub ?? null,
@@ -219,21 +228,21 @@ async function leaveClub(env: Env, playerId: string): Promise<Response> {
 }
 
 async function claimDailyReward(env: Env, playerId: string): Promise<Response> {
-  const periodKey = new Date().toISOString().slice(0, 10);
   const now = Date.now();
+  const { periodKey, amount, streakDay } = await dailyStatus(env, playerId, now);
   const [claim] = await env.DB.batch([
     env.DB.prepare(
       "INSERT OR IGNORE INTO reward_claims (user_id, reward_id, period_key, claimed_at) VALUES (?, 'daily_coins', ?, ?)"
     ).bind(playerId, periodKey, now),
     env.DB.prepare(
       "UPDATE wallets SET coins = coins + ?, updated_at = ? WHERE user_id = ? AND changes() = 1"
-    ).bind(ECONOMY.dailyCoins, now, playerId)
+    ).bind(amount, now, playerId)
   ]);
   const wallet = await env.DB.prepare("SELECT coins FROM wallets WHERE user_id = ?")
     .bind(playerId).first<{ coins: number }>();
   return json({
     claimed: claim.meta.changes === 1,
-    periodKey,
+    periodKey, amount, streakDay,
     coins: wallet?.coins ?? 0
   });
 }
@@ -241,7 +250,7 @@ async function claimDailyReward(env: Env, playerId: string): Promise<Response> {
 async function claimGoldChest(env: Env, playerId: string): Promise<Response> {
   const [stats, claimed] = await Promise.all([
     env.DB.prepare(
-      `SELECT SUM(CASE WHEN m.winner_user_id = ? THEN 1 ELSE 0 END) AS wins
+      `SELECT SUM(CASE WHEN m.winner_user_id = ? OR (m.mode = 'team_4p' AND mp.finish_rank = 1) THEN 1 ELSE 0 END) AS wins
        FROM match_players mp
        JOIN matches m ON m.id = mp.match_id AND m.status = 'finished'
        WHERE mp.user_id = ?`
@@ -327,7 +336,7 @@ async function authorizedAvatarKey(
   const requiredWins = RARE_AVATAR_WINS.get(preset);
   if (requiredWins !== undefined) {
     const stats = await env.DB.prepare(
-      `SELECT SUM(CASE WHEN m.winner_user_id = ? THEN 1 ELSE 0 END) AS wins
+      `SELECT SUM(CASE WHEN m.winner_user_id = ? OR (m.mode = 'team_4p' AND mp.finish_rank = 1) THEN 1 ELSE 0 END) AS wins
        FROM match_players mp
        JOIN matches m ON m.id = mp.match_id AND m.status = 'finished'
        WHERE mp.user_id = ?`

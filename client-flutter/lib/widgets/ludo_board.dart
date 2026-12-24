@@ -5,9 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../models/game_snapshot.dart';
+import '../models/ludo_landing.dart';
+import 'ludo_move_choices.dart';
 import '../theme/app_theme.dart';
 import 'adventure_board_art.dart';
 import 'board_motion.dart';
+import '../data/token_style.dart';
+import 'token_art.dart';
 
 const _ludoThemeAssets = {
   'carnival': 'assets/images/rush/rush_ludo_board_carnival_mobile_v1.webp',
@@ -150,7 +154,7 @@ class _BoardConsts {
   ];
   // Track index of each seat's entry cell — must match the backend
   // START_OFFSETS in rules.ts and AppState._localStartOffsets.
-  static const seatStarts = [1, 14, 27, 40];
+  static const seatStarts = LudoLanding.starts;
 }
 
 // ── Tap hit record ─────────────────────────────────────────────────────────────
@@ -181,7 +185,9 @@ class LudoBoard extends StatefulWidget {
   final int? mySeat;
   final void Function(String pieceId) onPieceTap;
   final bool showWaitingOverlay;
+  final bool showMoves;
   final String boardTheme;
+  final TokenStyle tokenStyle;
   final bool animate;
   final ValueChanged<bool>? onMotionChanged;
 
@@ -191,7 +197,9 @@ class LudoBoard extends StatefulWidget {
     required this.mySeat,
     required this.onPieceTap,
     this.showWaitingOverlay = true,
+    this.showMoves = true,
     this.boardTheme = 'carnival',
+    this.tokenStyle = TokenStyle.classic,
     this.animate = true,
     this.onMotionChanged,
   });
@@ -333,7 +341,7 @@ class _LudoBoardState extends State<LudoBoard> with TickerProviderStateMixin {
   }
 
   void _handleTap(Offset pos) {
-    if (_motion.isMoving) return;
+    if (!widget.showMoves || _motion.isMoving) return;
     _PieceHit? best;
     double bestDist = double.infinity;
     for (final h in _hits) {
@@ -367,9 +375,11 @@ class _LudoBoardState extends State<LudoBoard> with TickerProviderStateMixin {
               pulsePhase: _pulseAnim.value,
               hits: _hits,
               showWaitingOverlay: widget.showWaitingOverlay,
+              showMoves: widget.showMoves,
               pieceImages: _pieceImages,
               themeImage: _themeImage,
               boardTheme: widget.boardTheme,
+              tokenStyle: widget.tokenStyle,
             ),
           ),
         ),
@@ -388,9 +398,11 @@ class _BoardPainter extends CustomPainter {
   final double pulsePhase;
   final List<_PieceHit> hits;
   final bool showWaitingOverlay;
+  final bool showMoves;
   final Map<int, ui.Image> pieceImages;
   final ui.Image? themeImage;
   final String boardTheme;
+  final TokenStyle tokenStyle;
 
   String get _theme => _normalizedLudoTheme(boardTheme);
 
@@ -447,9 +459,11 @@ class _BoardPainter extends CustomPainter {
     required this.pulsePhase,
     required this.hits,
     required this.showWaitingOverlay,
+    required this.showMoves,
     required this.pieceImages,
     required this.themeImage,
     required this.boardTheme,
+    required this.tokenStyle,
   });
 
   @override
@@ -520,7 +534,16 @@ class _BoardPainter extends CustomPainter {
     if (snapshot != null) {
       _drawMissingSeatPieces(canvas, boardLeft, boardTop, cell);
     }
+    final moves = !showMoves || motion.isMoving
+        ? const <LudoLanding>[]
+        : LudoLanding.choices(snapshot, mySeat);
+    for (final move in moves) {
+      _drawPreviewPath(canvas, move, boardLeft, boardTop, cell);
+    }
     _drawPieces(canvas, boardLeft, boardTop, cell);
+    for (final move in moves) {
+      _drawDestination(canvas, move, boardLeft, boardTop, cell);
+    }
     canvas.restore();
 
     _drawTopGloss(canvas, boardLeft, boardTop, boardSize);
@@ -994,6 +1017,7 @@ class _BoardPainter extends CustomPainter {
 
   void _drawMissingSeatPieces(
       Canvas canvas, double left, double top, double cell) {
+    if (snapshot!.status != 'waiting') return;
     final activeSeats = snapshot!.pieces.map((piece) => piece.seat).toSet();
     for (int seat = 0; seat < 4; seat++) {
       if (activeSeats.contains(seat)) continue;
@@ -1170,12 +1194,65 @@ class _BoardPainter extends CustomPainter {
 
   // ── Pieces ─────────────────────────────────────────────────────────────────
 
+  void _drawPreviewPath(Canvas canvas, LudoLanding move, double left, double top, double cell) {
+    if (move.sources.first.progress < 0) return;
+    Offset center(PieceState p) => _pieceDraw(p, left, top, cell).center;
+    final points = [center(move.sources.first), ...move.path.map(center)];
+    final paint = Paint();
+    for (int i = 1; i < points.length; i++) {
+      final middle = Offset.lerp(points[i-1], points[i], .5)!;
+      for (final point in [middle, if(i < points.length-1) points[i]]) {
+        canvas.drawCircle(point, cell*.15, paint..color = const Color(0xff201137));
+        canvas.drawCircle(point, cell*.09, paint..color = move.kind.color);
+      }
+    }
+  }
+
+  void _drawDestination(Canvas canvas, LudoLanding move, double left, double top, double cell) {
+    final point = _pieceDraw(move.target, left, top, cell).center;
+    final color = move.kind.color;
+    const ink = Color(0xff201137);
+    final paint = Paint()..style = PaintingStyle.stroke;
+    canvas.drawCircle(point, cell*.46, paint..color=ink..strokeWidth=cell*.2);
+    canvas.drawCircle(point, cell*.46, paint..color=color..strokeWidth=cell*.1);
+    final occupied = snapshot!.pieces.any((p) =>
+        move.target.state == 'finished' ? p.state == 'finished' :
+        move.target.state == 'track' ?
+            p.state == 'track' && p.trackIndex == move.target.trackIndex :
+            p.seat == move.target.seat && p.progress == move.target.progress);
+    final badge = occupied
+        ? point + Offset((point.dx-left > 13*cell ? -.6 : .6)*cell,
+            (point.dy-top < 2*cell ? .55 : -.55)*cell)
+        : point;
+    paint.style = PaintingStyle.fill;
+    canvas.drawCircle(badge, cell*.52, paint..color=ink);
+    canvas.drawCircle(badge, cell*.42, paint..color=color);
+    final text = TextPainter(text:TextSpan(text:'${move.number}',
+        style:TextStyle(color:ink, fontFamily:'Roboto', fontSize:cell*.63, fontWeight:FontWeight.w900,height:1)),
+        textDirection:TextDirection.ltr)..layout();
+    text.paint(canvas, badge-Offset(text.width/2,text.height/2));
+    text.dispose();
+    // Tapping the highlighted destination is equivalent to tapping its
+    // matching source. Existing source hits take precedence when stacked.
+    if (occupied && !_hitsPieceAt(badge,cell)) {
+      hits.add(_PieceHit(move.sources.first.pieceId,badge.dx,badge.dy,cell*.19,true));
+    }
+    if (!occupied || !_hitsPieceAt(point,cell)) {
+      hits.add(_PieceHit(move.sources.first.pieceId,point.dx,point.dy,cell*.30,true));
+    }
+  }
+
+  bool _hitsPieceAt(Offset point, double cell) => hits.any((hit) =>
+      hit.legal && (Offset(hit.cx, hit.cy) - point).distance < cell*.55);
+
   void _drawPieces(Canvas canvas, double left, double top, double cell) {
     hits.clear();
     if (snapshot == null) return;
     final avail = snapshot!.availableMoves.toSet();
     final activeSeat = snapshot!.currentTurnSeat;
+    final movingSeat = snapshot!.movingSeat(activeSeat);
 
+    final knockouts = <TravelSample>[];
     final groups = <String, List<_PieceDraw>>{};
     for (final piece in snapshot!.pieces) {
       final draw = _pieceDraw(piece, left, top, cell);
@@ -1189,6 +1266,10 @@ class _BoardPainter extends CustomPainter {
         final piece = draw.piece;
         var pos = _stackedPiecePos(draw.center, i, total, cell);
         final travel = motion.sample(piece.pieceId);
+        if (travel != null && travel.leg.kind == TravelKind.capture) {
+          knockouts.add(travel);
+          continue;
+        }
         if (travel != null) {
           final from =
               _pieceDraw(travel.at(travel.leg.from), left, top, cell).center;
@@ -1198,17 +1279,55 @@ class _BoardPainter extends CustomPainter {
               Offset(0, cell * travel.lift);
         }
         final r = _stackedPieceRadius(cell, total);
-        final legal = !motion.isMoving &&
+        final legal = showMoves && !motion.isMoving &&
             snapshot!.status == 'playing' &&
             activeSeat == mySeat &&
-            piece.seat == mySeat &&
+            piece.seat == movingSeat &&
             avail.contains(piece.pieceId);
         hits.add(_PieceHit(piece.pieceId, pos.dx, pos.dy, r, legal));
         _drawPiece(canvas, pos.dx, pos.dy, r, _seatCol(piece.seat), legal,
-            activeSeat == piece.seat,
+            movingSeat == piece.seat,
             seat: piece.seat);
       }
     }
+    for (final travel in knockouts) {
+      _drawKnockout(canvas, travel, left, top, cell);
+    }
+  }
+
+  void _drawKnockout(Canvas canvas, TravelSample travel, double left,
+      double top, double cell) {
+    final seat = travel.journey.after.seat;
+    final origin = _pieceDraw(travel.journey.before, left, top, cell).center;
+    final yard = _pieceDraw(travel.journey.after, left, top, cell).center;
+    final t = travel.t;
+    final sign = yard.dx < origin.dx ? -1.0 : 1.0;
+    final center = Offset.lerp(origin, yard, travel.fraction)! +
+        Offset(sign * cell * .4 * math.sin(t * math.pi), -cell * travel.lift);
+    if (t > 0 && t < .68) {
+      final burst = t / .68;
+      final flash = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = cell * .10 * (1 - burst)
+        ..color = const Color(0xFFFFD65D).withValues(alpha: 1 - burst);
+      canvas.drawCircle(origin, cell * (.28 + burst), flash);
+      for (var i = 0; i < 8; i++) {
+        final dir = Offset.fromDirection(i * math.pi / 4 + seat * .45);
+        flash
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = cell * .16 * (1 - burst)
+          ..color = i.isEven ? Colors.white : _gold;
+        canvas.drawLine(origin + dir * (cell * (.48 + burst)),
+            origin + dir * (cell * (.8 + burst)), flash);
+      }
+    }
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(sign * 2 * math.pi * travel.fraction);
+    canvas.scale(1 + .24 * math.sin(t * math.pi));
+    _drawPiece(canvas, 0, 0, cell * .46, _seatCol(seat), false, false,
+        seat: seat);
+    canvas.restore();
   }
 
   double _stackedPieceRadius(double cell, int total) {
@@ -1260,6 +1379,11 @@ class _BoardPainter extends CustomPainter {
         Paint()
           ..color = const Color(0x40000000)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .12));
+    if (seat == mySeat && tokenStyle != TokenStyle.classic) {
+      paintToken(canvas, Offset(cx, cy), r, color, tokenStyle);
+      if (legal) _drawLegalArrow(canvas, cx, cy, r);
+      return;
+    }
     final image = pieceImages[seat.clamp(0, 3)];
     if (image != null) {
       final imageH = r * 2.34;
@@ -1522,7 +1646,9 @@ class _BoardPainter extends CustomPainter {
         old.snapshot != snapshot ||
         old.pulsePhase != pulsePhase ||
         old.mySeat != mySeat ||
+        old.tokenStyle != tokenStyle ||
         old.showWaitingOverlay != showWaitingOverlay ||
+        old.showMoves != showMoves ||
         old.pieceImages != pieceImages ||
         old.themeImage != themeImage ||
         old.boardTheme != boardTheme;

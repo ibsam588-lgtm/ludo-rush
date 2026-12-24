@@ -1,4 +1,5 @@
 import Flutter
+import AVFoundation
 import AppTrackingTransparency
 import GameKit
 import StoreKit
@@ -8,6 +9,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var gameAuthenticationResult: FlutterResult?
   private let adPrivacy = LudoAdPrivacy()
+  private var soundtrack: AVAudioPlayer?
 
   override func application(
     _ application: UIApplication,
@@ -20,6 +22,11 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
     let messenger = engineBridge.applicationRegistrar.messenger()
+    SceneDelegate.installRoomLinks(messenger)
+    FlutterMethodChannel(name: "ludo_rush/soundtrack", binaryMessenger: messenger)
+      .setMethodCallHandler { [weak self] call, result in
+        self?.handleSoundtrack(call, result: result)
+      }
     let appChannel = FlutterMethodChannel(name: "ludo_rush/app", binaryMessenger: messenger)
     appChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleAppCall(call, result: result)
@@ -223,5 +230,61 @@ import UIKit
         completion?(error == nil && GKLocalPlayer.local.isAuthenticated)
       }
     }
+  }
+}
+
+private extension AppDelegate {
+  // Keep the device's existing audio session and the voice chat configuration.
+  // The player schedules each repeat before the previous pass ends.
+  func handleSoundtrack(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "play":
+      guard let args = call.arguments as? [String: Any],
+            let asset = args["asset"] as? String,
+            asset.hasPrefix("assets/audio/music-"), asset.hasSuffix(".mp3"),
+            !asset.contains(".."),
+            let volume = args["volume"] as? NSNumber,
+            let url = Bundle.main.url(
+              forResource: FlutterDartProject.lookupKey(forAsset: asset), withExtension: nil
+            ),
+            let next = try? AVAudioPlayer(contentsOf: url) else {
+        soundtrack?.stop()
+        soundtrack = nil
+        result(FlutterError(code: "unavailable", message: "Cannot load soundtrack", details: nil))
+        return
+      }
+      next.numberOfLoops = -1
+      next.volume = 0
+      guard next.prepareToPlay(), next.play() else {
+        soundtrack?.stop()
+        soundtrack = nil
+        result(FlutterError(code: "playback", message: "Cannot play soundtrack", details: nil))
+        return
+      }
+      if let previous = soundtrack {
+        previous.setVolume(0, fadeDuration: 0.18)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { previous.stop() }
+      }
+      next.setVolume(volume.floatValue, fadeDuration: 0.18)
+      soundtrack = next
+    case "pause":
+      soundtrack?.pause()
+    case "resume":
+      guard soundtrack?.play() == true else {
+        result(FlutterError(code: "resume", message: "Cannot resume soundtrack", details: nil))
+        return
+      }
+    case "volume":
+      if let volume = call.arguments as? NSNumber {
+        soundtrack?.setVolume(volume.floatValue, fadeDuration: 0.12)
+      }
+    case "stop":
+      soundtrack?.stop()
+      soundtrack = nil
+    default:
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    result(nil)
   }
 }

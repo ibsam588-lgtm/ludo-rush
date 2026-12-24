@@ -133,16 +133,18 @@ class _HistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = entry.practice
+    final color = entry.practice || entry.draw
         ? boardBlue
         : entry.won
             ? boardGreen
             : boardRed;
-    final title = entry.practice
-        ? 'Practice match'
-        : entry.won
-            ? 'Victory'
-            : 'Match complete';
+    final title = entry.draw
+        ? (entry.practice ? 'Practice draw' : 'Draw')
+        : entry.practice
+            ? 'Practice match'
+            : entry.won
+                ? 'Victory'
+                : 'Match complete';
     final date = DateTime.fromMillisecondsSinceEpoch(entry.playedAt).toLocal();
     final when =
         '${date.month}/${date.day}/${date.year}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
@@ -215,6 +217,8 @@ String _modeLabel(String mode) => switch (mode) {
       AppState.snakesLaddersMode => 'Snakes & Ladders',
       'classic_3p' => '3 Player Ludo',
       'classic_4p' => '4 Player Ludo',
+      'quick_2p' => 'Quick Ludo',
+      'team_4p' => '2v2 Ludo',
       'rush_2p' => '2 Player Quick',
       'rush_4p' => '4 Player Quick',
       _ => '2 Player Ludo',

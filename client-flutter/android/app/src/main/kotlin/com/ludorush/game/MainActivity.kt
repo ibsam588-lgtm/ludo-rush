@@ -30,8 +30,28 @@ class MainActivity : FlutterActivity() {
         PlayGamesSdk.initialize(this)
     }
 
+    private var inviteChannel: MethodChannel? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "ludocheer") {
+            setIntent(intent)
+            inviteChannel?.invokeMethod("inviteAvailable", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        inviteChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ludo_rush/invites")
+        inviteChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "takeInvite") {
+                val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+                if (link != null) intent.data = null
+                result.success(link)
+            } else {
+                result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ludo_rush/app")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -145,7 +165,7 @@ class MainActivity : FlutterActivity() {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)
             }
-            startActivity(Intent.createChooser(sendIntent, "Share Ludo Cheer result"))
+            startActivity(Intent.createChooser(sendIntent, null))
             true
         } catch (_: RuntimeException) {
             false

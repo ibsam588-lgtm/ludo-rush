@@ -22,12 +22,14 @@ SOURCES = [
     SOURCE_ROOT / "state" / "app_state.dart",
     SOURCE_ROOT / "data" / "profile_catalog.dart",
     SOURCE_ROOT / "data" / "table_reactions.dart",
+    SOURCE_ROOT / "data" / "token_style.dart",
+    SOURCE_ROOT / "models" / "season_progress.dart",
 ]
 LITERAL = re.compile(r"(?<![A-Za-z0-9])(['\"])((?:\\.|(?!\1).)*?)\1", re.S)
 
 
 def is_ui_text(value: str) -> bool:
-    if value in {"Ludo Cheer", "LUDO CHEER"} or value.endswith(" USD"):
+    if value in {"Ludo Cheer", "LUDO CHEER", "Roboto"} or value.endswith(" USD"):
         return False
     if not 2 <= len(value) <= 180 or "\n" in value or "$" in value or "\\" in value:
         return False

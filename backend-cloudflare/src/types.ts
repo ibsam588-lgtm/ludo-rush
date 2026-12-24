@@ -21,6 +21,8 @@ export type GameMode =
   | "classic_2p"
   | "classic_3p"
   | "classic_4p"
+  | "quick_2p"
+  | "team_4p"
   | "rush_2p"
   | "rush_4p"
   | "snakes_ladders";
@@ -81,6 +83,7 @@ export interface RoomSnapshot {
   availableMoves: string[];
   turnStartedAt?: number;
   turnDeadlineAt?: number;
+  matchDeadlineAt?: number;
   winnerPlayerId?: string;
   finishOrder: string[];
   createdAt: number;

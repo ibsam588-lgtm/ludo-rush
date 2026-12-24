@@ -2,6 +2,7 @@ class MatchHistoryEntry {
   final String id;
   final String mode;
   final bool won;
+  final bool draw;
   final bool practice;
   final int playedAt;
   final int finishRank;
@@ -13,6 +14,7 @@ class MatchHistoryEntry {
     required this.id,
     required this.mode,
     required this.won,
+    this.draw = false,
     required this.practice,
     required this.playedAt,
     required this.finishRank,
@@ -26,6 +28,7 @@ class MatchHistoryEntry {
         id: json['id'] as String? ?? '',
         mode: json['mode'] as String? ?? 'classic_2p',
         won: json['won'] == true || json['won'] == 1,
+        draw: json['draw'] == true || json['draw'] == 1,
         practice: json['practice'] == true,
         playedAt: (json['endedAt'] as num?)?.toInt() ??
             (json['playedAt'] as num?)?.toInt() ??
@@ -40,6 +43,7 @@ class MatchHistoryEntry {
         'id': id,
         'mode': mode,
         'won': won,
+        'draw': draw,
         'practice': practice,
         'playedAt': playedAt,
         'finishRank': finishRank,

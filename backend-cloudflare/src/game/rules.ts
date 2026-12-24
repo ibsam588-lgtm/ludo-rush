@@ -4,6 +4,8 @@ export const MAX_PLAYERS_BY_MODE: Record<GameMode, number> = {
   classic_2p: 2,
   classic_3p: 3,
   classic_4p: 4,
+  quick_2p: 2,
+  team_4p: 4,
   rush_2p: 2,
   rush_4p: 4,
   snakes_ladders: 4
@@ -13,11 +15,14 @@ export const TURN_DURATION_MS: Record<GameMode, number> = {
   classic_2p: 30_000,
   classic_3p: 30_000,
   classic_4p: 30_000,
+  quick_2p: 15_000,
+  team_4p: 30_000,
   rush_2p: 15_000,
   rush_4p: 15_000,
   snakes_ladders: 25_000
 };
 
+export const QUICK_DURATION_MS = 5 * 60_000;
 export const TRACK_LENGTH = 52;
 export const FINISH_PROGRESS = 57;
 export const YARD_PROGRESS = -1;
@@ -95,6 +100,8 @@ export function upsertSeat(
   const now = Date.now();
 
   if (existing) {
+    // A reconnect can restore a live seat, but cannot rewrite the outcome.
+    if (snapshot.status === "finished") return snapshot;
     return {
       ...snapshot,
       seats: snapshot.seats.map((seat) =>
@@ -121,7 +128,9 @@ export function upsertSeat(
   assertCanSeat(snapshot);
 
   const maxPlayers = MAX_PLAYERS_BY_MODE[snapshot.mode];
-  const nextSeat = firstAvailableSeat(snapshot.seats, maxPlayers);
+  // Rematches reserve the prior seat order even if the players reconnect
+  // in a different order, keeping the same opposite-seat partnerships.
+  const nextSeat = snapshot.expectedPlayerIds?.indexOf(player.playerId) ?? firstAvailableSeat(snapshot.seats, maxPlayers);
   const seats = [
     ...snapshot.seats,
     {
@@ -180,6 +189,47 @@ export function markDisconnected(snapshot: RoomSnapshot, playerId: string, now =
   };
 }
 
+function sameSide(mode: GameMode, a: number, b: number): boolean {
+  return a === b || (mode === "team_4p" && a % 2 === b % 2);
+}
+
+function movingSeat(snapshot: RoomSnapshot, seat: number): number {
+  return snapshot.mode === "team_4p" && hasSeatFinished(snapshot.pieces, seat)
+    ? (seat + 2) % 4 : seat;
+}
+
+export function didSeatWin(snapshot: RoomSnapshot, seat: RoomSeat): boolean {
+  const winner = snapshot.seats.find(s => s.playerId === snapshot.winnerPlayerId);
+  return !!winner && sameSide(snapshot.mode, seat.seat, winner.seat);
+}
+
+// The match deadline is independent of individual turn deadlines. At the
+// buzzer, finished tokens outrank progress. Count the step out of the yard.
+export function finishQuickIfDue(snapshot: RoomSnapshot, now = Date.now()): RoomSnapshot {
+  if (snapshot.mode !== "quick_2p" || snapshot.status !== "playing" ||
+      !snapshot.matchDeadlineAt || now < snapshot.matchDeadlineAt) return snapshot;
+  const score = (seat: RoomSeat) => {
+    const pieces = snapshot.pieces.filter(p => p.seat === seat.seat);
+    return {
+      home: pieces.filter(p => p.state === "finished").length,
+      steps: pieces.reduce((sum, p) => sum + p.progress + 1, 0)
+    };
+  };
+  const [a, b] = snapshot.seats.map(score);
+  const delta = a.home - b.home || a.steps - b.steps;
+  const winner = delta === 0 ? undefined : snapshot.seats[delta > 0 ? 0 : 1];
+  return {
+    ...snapshot,
+    status: "finished",
+    winnerPlayerId: winner?.playerId,
+    finishOrder: winner ? [winner.playerId] : [],
+    seats: snapshot.seats.map(s => ({ ...s, finishRank: winner ? (s.seat === winner.seat ? 1 : 2) : 0 })),
+    diceValue: undefined,
+    availableMoves: [],
+    updatedAt: now
+  };
+}
+
 export function canAct(snapshot: RoomSnapshot, playerId: string): boolean {
   const playerSeat = snapshot.seats.find((seat) => seat.playerId === playerId);
   return snapshot.status === "playing" && playerSeat?.seat === snapshot.currentTurnSeat;
@@ -201,7 +251,7 @@ export function applyRoll(snapshot: RoomSnapshot, playerId: string, diceValue: n
   if (!Number.isInteger(diceValue) || diceValue < 1 || diceValue > 6) {
     throw new Error("Dice must be an integer from 1 to 6.");
   }
-  if (!canAct(snapshot, playerId)) {
+  if (!canAct(snapshot, playerId) || finishQuickIfDue(snapshot, now) !== snapshot) {
     throw new Error("It is not your turn.");
   }
 
@@ -233,7 +283,7 @@ export function applyRoll(snapshot: RoomSnapshot, playerId: string, diceValue: n
 }
 
 export function applyMove(snapshot: RoomSnapshot, playerId: string, pieceId: string, now = Date.now()): MoveResult {
-  if (!canAct(snapshot, playerId)) {
+  if (!canAct(snapshot, playerId) || finishQuickIfDue(snapshot, now) !== snapshot) {
     throw new Error("It is not your turn.");
   }
 
@@ -249,12 +299,16 @@ export function applyMove(snapshot: RoomSnapshot, playerId: string, pieceId: str
 
   const moved = snapshot.mode === "snakes_ladders"
     ? moveSnakesPiece(snapshot.pieces, pieceId, snapshot.diceValue)
-    : movePiece(snapshot.pieces, pieceId, snapshot.diceValue, seat.seat);
-  const moverFinished = hasSeatFinished(moved.pieces, seat.seat);
+    : movePiece(snapshot.pieces, pieceId, snapshot.diceValue, movingSeat(snapshot, seat.seat), snapshot.mode);
+  const moverFinished = hasSeatFinished(moved.pieces, seat.seat) &&
+    (snapshot.mode !== "team_4p" || hasSeatFinished(moved.pieces, (seat.seat + 2) % 4));
 
   let seats = snapshot.seats;
   let finishOrder = snapshot.finishOrder;
-  if (moverFinished && !snapshot.finishOrder.includes(playerId)) {
+  if (moverFinished && snapshot.mode === "team_4p") {
+    seats = snapshot.seats.map(s => ({ ...s, finishRank: sameSide(snapshot.mode, s.seat, seat.seat) ? 1 : 2 }));
+    finishOrder = seats.filter(s => s.finishRank === 1).map(s => s.playerId);
+  } else if (moverFinished && !snapshot.finishOrder.includes(playerId)) {
     const rank = snapshot.finishOrder.length + 1;
     seats = snapshot.seats.map((roomSeat) => (roomSeat.seat === seat.seat ? { ...roomSeat, finishRank: rank } : roomSeat));
     finishOrder = [...snapshot.finishOrder, playerId];
@@ -385,6 +439,8 @@ export interface TimeoutResult {
 }
 
 export function timeoutTurn(snapshot: RoomSnapshot, now = Date.now()): TimeoutResult {
+  const timed = finishQuickIfDue(snapshot, now);
+  if (timed !== snapshot) return { snapshot: timed, timedOut: true };
   if (snapshot.status !== "playing") {
     return { snapshot, timedOut: false };
   }
@@ -431,6 +487,12 @@ export function timeoutTurn(snapshot: RoomSnapshot, now = Date.now()): TimeoutRe
 }
 
 export function computeFinishRanks(snapshot: RoomSnapshot): Map<string, number> {
+  if (snapshot.status === "finished" && snapshot.mode === "team_4p") {
+    return new Map(snapshot.seats.map(s => [s.playerId, didSeatWin(snapshot, s) ? 1 : 2]));
+  }
+  if (snapshot.status === "finished" && snapshot.mode === "quick_2p" && !snapshot.winnerPlayerId) {
+    return new Map(snapshot.seats.map(s => [s.playerId, 0]));
+  }
   const ranks = new Map<string, number>();
   snapshot.finishOrder.forEach((finishedPlayerId, index) => {
     ranks.set(finishedPlayerId, index + 1);
@@ -466,8 +528,9 @@ function fallbackPlayerName(seat: number): string {
 }
 
 export function getLegalMoves(snapshot: RoomSnapshot, seat: number, diceValue: number): string[] {
+  const owner = movingSeat(snapshot, seat);
   return snapshot.pieces
-    .filter((piece) => piece.seat === seat)
+    .filter((piece) => piece.seat === owner)
     .filter((piece) => canMovePiece(piece, diceValue, snapshot.mode))
     .map((piece) => piece.pieceId);
 }
@@ -517,6 +580,7 @@ export function startIfReady(snapshot: RoomSnapshot): RoomSnapshot {
       ...snapshot,
       status: "playing",
       pieces: createPieces(snapshot.seats, snapshot.mode),
+      matchDeadlineAt: snapshot.mode === "quick_2p" ? now + QUICK_DURATION_MS : undefined,
       currentTurnSeat: snapshot.seats[0].seat,
       updatedAt: now
     },
@@ -531,7 +595,7 @@ export function advanceTurn(snapshot: RoomSnapshot, now = Date.now()): RoomSnaps
   }
 
   const activeSeats = snapshot.seats
-    .filter((seat) => !hasSeatFinished(snapshot.pieces, seat.seat))
+    .filter((seat) => snapshot.mode === "team_4p" || !hasSeatFinished(snapshot.pieces, seat.seat))
     .map((seat) => seat.seat)
     .sort((a, b) => a - b);
 
@@ -551,12 +615,12 @@ function startTurn(snapshot: RoomSnapshot, seat: number, now: number): RoomSnaps
     diceValue: undefined,
     availableMoves: [],
     turnStartedAt: now,
-    turnDeadlineAt: now + TURN_DURATION_MS[snapshot.mode],
+    turnDeadlineAt: Math.min(snapshot.matchDeadlineAt ?? Infinity, now + TURN_DURATION_MS[snapshot.mode]),
     updatedAt: now
   };
 }
 
-function movePiece(pieces: LudoPiece[], pieceId: string, diceValue: number, moverSeat: number): {
+function movePiece(pieces: LudoPiece[], pieceId: string, diceValue: number, moverSeat: number, mode: GameMode): {
   pieces: LudoPiece[];
   capturedPieceIds: string[];
 } {
@@ -582,7 +646,7 @@ function movePiece(pieces: LudoPiece[], pieceId: string, diceValue: number, move
 
   if (nextTrackIndex !== undefined && !isSafeTrack(nextTrackIndex)) {
     nextPieces = nextPieces.map((piece) => {
-      if (piece.seat === moverSeat || piece.trackIndex !== nextTrackIndex || piece.state !== "track") {
+      if (sameSide(mode, piece.seat, moverSeat) || piece.trackIndex !== nextTrackIndex || piece.state !== "track") {
         return piece;
       }
 
@@ -650,7 +714,7 @@ function createPieces(seats: RoomSeat[], mode: GameMode): LudoPiece[] {
     }));
   }
   return seats.flatMap((seat) =>
-    Array.from({ length: PIECES_PER_PLAYER }, (_, index) => ({
+    Array.from({ length: mode === "quick_2p" ? 2 : PIECES_PER_PLAYER }, (_, index) => ({
       pieceId: `s${seat.seat}_p${index}`,
       seat: seat.seat,
       progress: YARD_PROGRESS,
@@ -704,10 +768,10 @@ function scoreBotMove(snapshot: RoomSnapshot, pieceId: string): number {
   const nextProgress = piece.progress === YARD_PROGRESS ? 0 : piece.progress + snapshot.diceValue;
   const trackIndex = getTrackIndex(piece.seat, nextProgress);
   const captures = trackIndex !== undefined && !isSafeTrack(trackIndex)
-    ? snapshot.pieces.some((candidate) => candidate.seat !== piece.seat && candidate.state === "track" && candidate.trackIndex === trackIndex)
+    ? snapshot.pieces.some((candidate) => !sameSide(snapshot.mode, candidate.seat, piece.seat) && candidate.state === "track" && candidate.trackIndex === trackIndex)
     : false;
   const exposed = (index: number | undefined) => index !== undefined && !isSafeTrack(index) &&
-    snapshot.pieces.some(other => other.seat !== piece.seat && other.state === "track" &&
+    snapshot.pieces.some(other => !sameSide(snapshot.mode, other.seat, piece.seat) && other.state === "track" &&
       other.trackIndex !== undefined && (index - other.trackIndex + TRACK_LENGTH) % TRACK_LENGTH >= 1 &&
       (index - other.trackIndex + TRACK_LENGTH) % TRACK_LENGTH <= 6);
   const currentDanger = exposed(piece.trackIndex);

@@ -70,7 +70,7 @@ Chartboost seller declarations.
 | Banner | `LobbyBanner`, `ShopBanner`, `MatchmakingBanner`, `ResultsBanner` | None |
 | Interstitial | `RoundComplete`, `DefaultInterstitial` | None |
 | Rewarded | `ShopPoints300`, `DefaultRewarded` | 300 coins/points |
-| Rewarded | `DailyGift` | 150 coins/points |
+| Retired in the client | `DailyGift` | Daily coins are claimed directly from the server. |
 | Rewarded | `LevelCompleteBonus` | 150 coins/points; the app also grants one energy |
 
 Use matching placement names in LevelPlay reporting so waterfalls, caps, and A/B tests are easy to read.

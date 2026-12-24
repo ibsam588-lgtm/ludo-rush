@@ -18,8 +18,9 @@ class PieceJourney {
   final PieceState before;
   final PieceState after;
   final List<TravelLeg> legs;
-  const PieceJourney(this.before, this.after, this.legs);
-  int get milliseconds => legs.fold(0, (sum, leg) => sum + leg.milliseconds);
+  final int delayMs;
+  const PieceJourney(this.before, this.after, this.legs, {this.delayMs = 0});
+  int get milliseconds => legs.fold(delayMs, (sum, leg) => sum + leg.milliseconds);
 
   static PieceJourney? between(PieceState before, PieceState after,
       {required bool snakes, required int dice}) {
@@ -56,7 +57,7 @@ class PieceJourney {
   }
 
   TravelSample sample(double value) {
-    var elapsed = value.clamp(0.0, 1.0) * milliseconds;
+    var elapsed = math.max(0.0, value.clamp(0.0, 1.0) * milliseconds - delayMs);
     for (final leg in legs) {
       if (elapsed <= leg.milliseconds || identical(leg, legs.last)) {
         return TravelSample(
@@ -79,8 +80,11 @@ class TravelSample {
   double get fraction => leg.kind == TravelKind.slide
       ? Curves.easeInOutCubic.transform(t)
       : Curves.easeInOut.transform(t);
-  double get lift =>
-      leg.kind == TravelKind.hop ? math.sin(t * math.pi) * .28 : 0;
+  double get lift => switch (leg.kind) {
+        TravelKind.hop => math.sin(t * math.pi) * .28,
+        TravelKind.capture => 4 * t * (1 - t) * 1.55,
+        _ => 0,
+      };
   PieceState at(int progress) => PieceState(
       pieceId: journey.after.pieceId,
       seat: journey.after.seat,
@@ -126,12 +130,25 @@ class BoardMotion extends ChangeNotifier {
       return;
     }
     final old = {for (final piece in before.pieces) piece.pieceId: piece};
+    final journeys = <PieceJourney>[];
+    var impactMs = 0;
     for (final piece in after.pieces) {
       final previous = old[piece.pieceId];
       if (previous == null) continue;
       final journey = PieceJourney.between(previous, piece,
           snakes: after.mode == 'snakes_ladders', dice: before.diceValue);
       if (journey == null) continue;
+      journeys.add(journey);
+      if (journey.legs.first.kind != TravelKind.capture) {
+        impactMs = math.max(impactMs, journey.milliseconds);
+      }
+    }
+    // Let the attacker reach the occupied square before launching its victim.
+    for (final route in journeys) {
+      final piece = route.after;
+      final journey = route.legs.first.kind == TravelKind.capture
+          ? PieceJourney(route.before, piece, route.legs, delayMs: impactMs)
+          : route;
       _moving.remove(piece.pieceId)?.$2.dispose();
       final controller = AnimationController(
           vsync: vsync, duration: Duration(milliseconds: journey.milliseconds));

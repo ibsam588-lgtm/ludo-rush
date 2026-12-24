@@ -15,8 +15,11 @@ import '../services/purchase_service.dart';
 import '../services/app_platform_service.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/daily_reward_dialog.dart';
 import '../widgets/levelplay_banner.dart';
 import '../widgets/dice_widget.dart';
+import '../data/token_style.dart';
+import '../widgets/token_art.dart';
 import '../widgets/live_board_preview.dart';
 import '../widgets/live_item_preview.dart';
 import '../widgets/profile_avatar.dart';
@@ -44,8 +47,8 @@ class _ShopScreenState extends State<ShopScreen>
   final _shopScroll = ScrollController();
 
   static const _items = [
-    _ShopProduct('Daily Coins', 'FREE', '${GameEconomy.dailyCoins} coins',
-        _ProductArt.daily, false, GameEconomy.dailyCoins,
+    _ShopProduct('Daily Coins', 'FREE', '150–500 coins', _ProductArt.daily,
+        false, GameEconomy.dailyCoins,
         dailyReward: true),
     _ShopProduct('Royal Dice', '3 WINS', 'rare win reward',
         _ProductArt.royalDice, false, 0,
@@ -271,6 +274,13 @@ class _ShopScreenState extends State<ShopScreen>
                                           state: state,
                                         ),
                                       ),
+                                    if (_category == 'All' ||
+                                        _category == 'Dice' ||
+                                        _category == 'Ludo')
+                                      SliverToBoxAdapter(
+                                        child: _TokenStrip(
+                                            state: state, palette: p),
+                                      ),
                                     if (_category == 'All')
                                       SliverToBoxAdapter(
                                           child: _BoardThemeStrip(
@@ -318,15 +328,8 @@ class _ShopScreenState extends State<ShopScreen>
                                               var message =
                                                   '${product.title} selected.';
                                               if (product.dailyReward) {
-                                                final claimed = await state
-                                                    .claimDailyReward();
-                                                if (!context.mounted) return;
-                                                message = claimed
-                                                    ? 'Daily coins claimed. +${state.dailyRewardAmount} coins.'
-                                                    : (state.socialError
-                                                            .isNotEmpty
-                                                        ? state.socialError
-                                                        : 'Daily coins already claimed. Come back tomorrow.');
+                                                showDailyReward(context, state);
+                                                return;
                                               } else if (product
                                                   .requiresPurchase(state)) {
                                                 final productId =
@@ -382,7 +385,8 @@ class _ShopScreenState extends State<ShopScreen>
                                                         const Color(0xEE22082E),
                                                     duration: const Duration(
                                                         milliseconds: 1200),
-                                                    content: LocalizedText(message),
+                                                    content:
+                                                        LocalizedText(message),
                                                   ),
                                                 );
                                             },
@@ -1679,7 +1683,7 @@ class _BoosterBanner extends StatelessWidget {
             color: palette.dark ? Colors.transparent : const Color(0x22A00073)),
       ),
       child: LocalizedText(
-        'Win +${GameEconomy.onlineWinCoins} | Finish +${GameEconomy.onlineFinishCoins} | Daily +${GameEconomy.dailyCoins} | Chest +${GameEconomy.goldChestCoins} every ${GameEconomy.winsPerGoldChest} wins',
+        'Win +${GameEconomy.onlineWinCoins} | Finish +${GameEconomy.onlineFinishCoins} | Daily 150–500 | Chest +${GameEconomy.goldChestCoins} every ${GameEconomy.winsPerGoldChest} wins',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: palette.text,
@@ -2286,6 +2290,78 @@ class _SnakesThemePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LiveBoardPreview(theme: theme, snakes: true);
+}
+
+class _TokenStrip extends StatelessWidget {
+  final AppState state;
+  final _ShopPalette palette;
+  const _TokenStrip({required this.state, required this.palette});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+        decoration: BoxDecoration(
+          color: palette.panel,
+          border: Border.all(color: palette.stroke.withAlpha(175)),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 6, bottom: 6),
+            child: LocalizedText('Tokens',
+                style: TextStyle(
+                    color: palette.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900)),
+          ),
+          Row(children: [
+            for (final style in TokenStyle.values)
+              Expanded(child: _tile(context, style)),
+          ]),
+        ]),
+      );
+
+  Widget _tile(BuildContext context, TokenStyle style) {
+    final selected = state.tokenStyle == style;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        key: ValueKey('token-${style.name}'),
+        onTap: () => state.setTokenStyle(style),
+        child: AnimatedContainer(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          decoration: BoxDecoration(
+            color: selected
+                ? palette.stroke.withAlpha(38)
+                : palette.text.withAlpha(12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: selected ? palette.stroke : palette.text.withAlpha(40),
+                width: 1.6),
+          ),
+          child: Column(children: [
+            Stack(alignment: Alignment.topRight, children: [
+              Center(child: TokenPreview(style)),
+              if (selected)
+                Icon(Icons.check_circle_rounded,
+                    size: 15, color: palette.stroke),
+            ]),
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                child: LocalizedText(style.label,
+                    style: TextStyle(
+                        color: palette.text, fontWeight: FontWeight.w800))),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _DiceSkinOption {
