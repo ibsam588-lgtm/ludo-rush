@@ -11,6 +11,7 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
   var presenter: (() -> UIViewController?)?
 
   private static let usChoiceKey = "LudoAdPrivacy.USChoice"
+  private static let trackingRetryDelays: [TimeInterval] = [0.75, 1.5, 3]
   private var runtimeAllowed = false
   private(set) var adsAllowed = false
   private var cmpStarted = false
@@ -23,7 +24,9 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
   private var formRequested = false
   private var choosingForm = false
   private var promptedForUSPrivacy = false
-  private var trackingRequested = false
+  private var trackingAttempts = 0
+  private var trackingRequestInFlight = false
+  private var trackingRetryScheduled = false
   private var waitingForPresenter = false
 
   private var cmpCode: String? {
@@ -47,18 +50,28 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
   }
 
   func showOptions() -> Bool {
-    guard runtimeAllowed, cmpCode != nil else { return false }
+    guard runtimeAllowed, cmpCode != nil,
+          ATTrackingManager.trackingAuthorizationStatus == .authorized else { return false }
     formRequested = true
     reconcile()
     return true
   }
 
   @objc nonisolated private func didBecomeActive(_ notification: Notification) {
-    DispatchQueue.main.async { [weak self] in self?.refreshCMP() }
+    DispatchQueue.main.async { [weak self] in self?.resumePrivacyFlow() }
+  }
+
+  private func resumePrivacyFlow() {
+    if ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
+       !trackingRequestInFlight, !trackingRetryScheduled,
+       trackingAttempts > Self.trackingRetryDelays.count {
+      trackingAttempts = 0
+    }
+    refreshCMP()
   }
 
   private func refreshCMP() {
-    if cmpReady {
+    if cmpReady && runtimeAllowed && ATTrackingManager.trackingAuthorizationStatus == .authorized {
       let response = ChoiceCmp.shared.ping()
       updateCMP(ready: response.cmpLoaded && response.cmpStatus == .loaded,
         gdpr: response.gdprApplies, us: response.usRegulationApplies, visible: response.displayStatus == .visible)
@@ -71,6 +84,15 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
       updateAdsAllowed(false)
       return
     }
+    // Complete Apple's request before a regional form can occupy the presenter.
+    let tracking = ATTrackingManager.trackingAuthorizationStatus
+    guard tracking == .authorized else {
+      updateAdsAllowed(false)
+      if tracking == .notDetermined { requestTrackingIfReady() }
+      return
+    }
+
+    // A tracking grant still requires the applicable regional ad consent below.
     if !cmpStarted, readyToPresent() {
       cmpStarted = true
       ChoiceCmp.shared.startChoice(pcode: cmpCode, delegate: self, ccpaDelegate: self, shouldDisplayIDFA: false)
@@ -87,19 +109,34 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
       return
     }
 
-    switch ATTrackingManager.trackingAuthorizationStatus {
-    case .authorized:
-      updateAdsAllowed(true)
-    case .notDetermined:
-      updateAdsAllowed(false)
-      guard !trackingRequested, readyToPresent() else { return }
-      trackingRequested = true
-      let reconcile: @MainActor @Sendable () -> Void = { [weak self] in self?.reconcile() }
-      ATTrackingManager.requestTrackingAuthorization { _ in DispatchQueue.main.async { reconcile() } }
-    case .denied, .restricted:
-      updateAdsAllowed(false)
-    @unknown default:
-      updateAdsAllowed(false)
+    updateAdsAllowed(true)
+  }
+
+  private func requestTrackingIfReady() {
+    guard !trackingRequestInFlight, !trackingRetryScheduled,
+          trackingAttempts <= Self.trackingRetryDelays.count, readyToPresent() else { return }
+    trackingRequestInFlight = true
+    trackingAttempts += 1
+    ATTrackingManager.requestTrackingAuthorization { [weak self] status in
+      DispatchQueue.main.async { self?.completeTrackingRequest(status) }
+    }
+  }
+
+  private func completeTrackingRequest(_ status: ATTrackingManager.AuthorizationStatus) {
+    trackingRequestInFlight = false
+    guard runtimeAllowed, status == .notDetermined,
+          trackingAttempts <= Self.trackingRetryDelays.count else {
+      reconcile()
+      return
+    }
+
+    // iOS can return without showing an alert if another permission sheet is pending.
+    trackingRetryScheduled = true
+    let delay = Self.trackingRetryDelays[trackingAttempts - 1]
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+      guard let self else { return }
+      self.trackingRetryScheduled = false
+      self.reconcile()
     }
   }
 
@@ -145,7 +182,8 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
   private func refreshGDPR() {
     gdprRequest += 1
     let request = gdprRequest
-    guard cmpReady, gdprApplies == true else { return }
+    guard runtimeAllowed, ATTrackingManager.trackingAuthorizationStatus == .authorized,
+          cmpReady, gdprApplies == true else { return }
     ChoiceCmp.shared.getGDPRData { [weak self] data in
       let purposes = data.purpose.consents
       let vendors = data.vendor.consents
@@ -156,7 +194,8 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
       let liftoff = vendors["667"]
       let chartboost = vendors["1601"]
       DispatchQueue.main.async {
-        guard let self, self.cmpReady, self.gdprRequest == request else { return }
+      guard let self, self.runtimeAllowed, ATTrackingManager.trackingAuthorizationStatus == .authorized,
+            self.cmpReady, self.gdprRequest == request else { return }
         let additional = ChoiceCmp.shared.getACData()?.additionalVendorConsent
         self.gdprAllowed = required &&
           Self.vendorAllowsAds(liftoff, additional?[1423]) &&
@@ -212,7 +251,8 @@ final class LudoAdPrivacy: NSObject, ChoiceCmpDelegate, CCPADelegate {
   }
 
   private func openChosenForm(us: Bool) {
-    guard runtimeAllowed, UIApplication.shared.applicationState == .active else {
+    guard runtimeAllowed, ATTrackingManager.trackingAuthorizationStatus == .authorized,
+          UIApplication.shared.applicationState == .active else {
       choosingForm = false
       return
     }
