@@ -22,7 +22,7 @@ concurrency:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-  IOS_VERSION_NAME: '1.0.0'
+  IOS_VERSION_NAME: '1.0.1'
   BUNDLE_GEMFILE: ${{ github.workspace }}/client-flutter/ios/Gemfile
   IOS_BUNDLE_ID: com.corsairlabs.ludocheer
   APPLE_TEAM_ID: 5MST9WC27Z
@@ -67,7 +67,7 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test --no-pub
       - name: Compile unsigned iOS release
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --build-name="$IOS_VERSION_NAME"
       - name: Inspect packaged iOS privacy manifests
         run: |
           set -euo pipefail

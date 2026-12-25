@@ -10,13 +10,15 @@ platform :ios do
       is_key_content_base64: true,
       in_house: false
     )
+    # Keep the first 1.0.1 build above the last 1.0.0 upload.
+    previous_build = 1907
     latest = latest_testflight_build_number(
       api_key: api_key,
       app_identifier: 'com.corsairlabs.ludocheer',
       version: ENV.fetch('IOS_VERSION_NAME'),
-      initial_build_number: 1901
+      initial_build_number: previous_build
     )
-    number = [latest.to_i, 1901].max + 1
+    number = [latest.to_i, previous_build].max + 1
     File.open(ENV.fetch('GITHUB_ENV'), 'a') { |file| file.puts("IOS_BUILD_NUMBER=#{number}") }
     UI.message("Selected iOS build #{number}")
   end
